@@ -218,3 +218,44 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .card, .card:hover { transition: none; transform: none; }
 }
+
+/* ---------- robot arm ---------- */
+#arm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;               /* above the taxels, below the text */
+  pointer-events: none;
+  overflow: visible;
+}
+.arm-body  { fill: #fffdf8; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.arm-line  { stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; }
+.arm-hatch { stroke: var(--ink); stroke-width: 1.2; opacity: 0.45; }
+.arm-joint { fill: var(--paper); stroke: var(--ink); stroke-width: 2.2; }
+.arm-pin   { fill: var(--accent); }
+.arm-pad   { fill: var(--muted); opacity: 0.5; transition: fill 0.1s, opacity 0.1s; }
+.arm-pad.on { fill: var(--accent); opacity: 1; }
+.arm-axis  { stroke-width: 1.6; stroke-linecap: round; }
+.arm-axis.x { stroke: var(--accent); }
+.arm-axis.y { stroke: var(--ink); opacity: 0.7; }
+.arm-ws {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+  opacity: 0.12;
+  transition: opacity 0.3s, stroke 0.3s;
+}
+.arm-ws.show { opacity: 0.45; stroke: var(--accent); }
+.arm-hud { font-family: var(--mono); font-size: 10.5px; fill: var(--muted); white-space: pre; }
+.arm-hud.small { font-size: 9px; }
+.arm-hud .hl { fill: var(--accent); }
+
+/* narrower screens: the arm lives in the hero's bottom-right corner, give it room */
+@media (max-width: 1100px) {
+  .hero { padding-top: 72px; padding-bottom: 210px; }
+}
+@media (max-width: 560px) {
+  .hero { padding-top: 16vh; }
+}

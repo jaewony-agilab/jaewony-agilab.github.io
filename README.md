@@ -6,6 +6,6 @@ Plain HTML/CSS/JS, no build step. Open with any static server:
 
 - `index.html` — all the content (edit this to update the site)
 - `style.css`  — look
-- `script.js`  — taxel-grid background, squishy letters, googly eyes, jelly cursor
+- `script.js`  — taxel-grid background, squishy letters, googly eyes, jelly cursor, IK robot arm
 
 Respects `prefers-reduced-motion`; touch devices get the grid without the custom cursor.

@@ -35,7 +35,7 @@
     P.x = e.clientX; P.y = e.clientY; P.inside = true; lastMove = now;
   }, { passive: true });
   const hint = document.querySelector(".hint");
-  if (hint && !fine) hint.textContent = "psst: touch & drag anywhere";
+  if (hint && !fine) hint.textContent = "psst: touch & drag anywhere, or poke the robot's gripper";
   addEventListener("pointerdown", (e) => {
     // pressing on empty paper shouldn't start a text selection
     if (fine && !e.target.closest("p, h2, h3, li, a, footer, .card")) e.preventDefault();
@@ -362,10 +362,221 @@
     });
   }
 
+  /* ---------- robot arm ----------
+   * 3-DoF planar arm + parallel gripper. Analytic 2-link IK puts the wrist
+   * behind the target, the gripper points radially at it, and joints move at
+   * a capped speed so it feels like servos, not a tween.
+   */
+  const NS = "http://www.w3.org/2000/svg";
+  const armSvg = document.getElementById("arm");
+  const hero = document.querySelector(".hero");
+  const A = {
+    q: [Math.PI * 0.62, -2.5, 1.2],   // start folded up
+    grip: 10, grasps: 0, grasping: false, t: 0, frame: 0,
+    L1: 0, L2: 0, L3: 0, sx: 0, sy: 0, wide: false, R: {},
+  };
+  let idleSince = performance.now();
+  addEventListener("pointermove", () => (idleSince = performance.now()), { passive: true });
+
+  function mk(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function buildArm() {
+    const W = document.documentElement.clientWidth;
+    const hr = hero.getBoundingClientRect();
+    const mr = document.querySelector("main").getBoundingClientRect();
+    const bottom = hr.bottom + scrollY;
+    const gutter = W - mr.right;
+    A.wide = gutter > 230;
+    let bx, by;
+    if (A.wide) {                       // stand in the empty right margin
+      A.L1 = A.L2 = Math.min(150, gutter * 0.55);
+      bx = mr.right + gutter * 0.42;
+      by = bottom - 96;
+    } else {                            // tuck into the hero's bottom-right corner
+      A.L1 = A.L2 = Math.max(62, Math.min(95, W * 0.19));
+      bx = W - A.L1 * 0.75;
+      by = bottom - 34;
+    }
+    A.L3 = A.L1 * 0.44;
+    const k = A.L1 / 140;                // stroke/size scale
+    A.sx = bx; A.sy = by - 24 * k;
+
+    armSvg.setAttribute("width", W);
+    armSvg.setAttribute("height", bottom + 80);
+    armSvg.innerHTML = "";
+    const defs = mk("defs", {}, armSvg);
+    for (const [id, col] of [["ax", "var(--accent)"], ["ay", "var(--ink)"]]) {
+      const m = mk("marker", { id: "arr-" + id, viewBox: "0 0 6 6", refX: 5, refY: 3,
+        markerWidth: 5, markerHeight: 5, orient: "auto" }, defs);
+      mk("path", { d: "M0,0 L6,3 L0,6 z", fill: col }, m);
+    }
+
+    // workspace boundary
+    const reach = A.L1 + A.L2 + A.L3;
+    A.R.ws = mk("path", { class: "arm-ws",
+      d: `M${A.sx - reach},${A.sy} A${reach},${reach} 0 0 1 ${A.sx + reach},${A.sy}` }, armSvg);
+
+    // ground + pedestal (engineering-drawing style hatching)
+    const g0 = mk("g", { transform: `translate(${bx},${by})` }, armSvg);
+    const gw = 62 * k;
+    mk("line", { x1: -gw, y1: 0, x2: gw, y2: 0, class: "arm-line" }, g0);
+    for (let x = -gw + 6; x <= gw; x += 9) mk("line", { x1: x, y1: 1, x2: x - 7, y2: 9, class: "arm-hatch" }, g0);
+    mk("path", { d: `M${-30 * k},0 L${-18 * k},${-24 * k} L${18 * k},${-24 * k} L${30 * k},0 z`, class: "arm-body" }, g0);
+
+    const w1 = 24 * k, w2 = 19 * k, w3 = 13 * k;
+    const link = (parent, L, w) =>
+      mk("rect", { x: -w / 2, y: -w / 2, width: L + w, height: w, rx: w / 2, class: "arm-body" }, parent);
+    const joint = (parent, r) => {
+      mk("circle", { r, class: "arm-joint" }, parent);
+      mk("circle", { r: r * 0.38, class: "arm-pin" }, parent);
+    };
+
+    const base = mk("g", { transform: `translate(${A.sx - bx},${A.sy - by})` }, g0);
+    A.R.g1 = mk("g", {}, base);
+    link(A.R.g1, A.L1, w1);
+    A.R.g2 = mk("g", {}, A.R.g1);
+    link(A.R.g2, A.L2, w2);
+    A.R.g3 = mk("g", {}, A.R.g2);
+
+    // wrist + palm + two fingers with tactile pads
+    const Lw = A.L3 * 0.36, G = 17 * k, ft = 6 * k;
+    mk("rect", { x: -w3 / 2, y: -w3 / 2, width: Lw + w3 / 2, height: w3, rx: 3 * k, class: "arm-body" }, A.R.g3);
+    mk("rect", { x: Lw, y: -G, width: 7 * k, height: 2 * G, rx: 2 * k, class: "arm-body" }, A.R.g3);
+    A.R.f = [-1, 1].map((s) => {
+      const g = mk("g", {}, A.R.g3);
+      mk("rect", { x: Lw + 5 * k, y: -ft / 2, width: A.L3 - Lw - 5 * k, height: ft, rx: 2 * k, class: "arm-body" }, g);
+      const pad = mk("rect", { x: A.L3 - 10 * k, y: s < 0 ? ft / 2 - 0.5 : -ft / 2 - 3 * k + 0.5,
+        width: 8 * k, height: 3 * k, rx: 1, class: "arm-pad" }, g);
+      return { g, pad, s };
+    });
+    // end-effector frame
+    const ax = 20 * k;
+    mk("line", { x1: A.L3, y1: 0, x2: A.L3 + ax, y2: 0, class: "arm-axis x", "marker-end": "url(#arr-ax)" }, A.R.g3);
+    mk("line", { x1: A.L3, y1: 0, x2: A.L3, y2: -ax, class: "arm-axis y", "marker-end": "url(#arr-ay)" }, A.R.g3);
+
+    // joints drawn last so they sit on top of the links
+    joint(A.R.g1, w1 * 0.42);
+    A.R.j2 = mk("g", {}, A.R.g2); joint(A.R.j2, w2 * 0.42);
+    A.R.j3 = mk("g", {}, A.R.g3); joint(A.R.j3, w3 * 0.48);
+    A.R.g2.appendChild(A.R.g3);           // keep the chain order after the joint group
+
+    // telemetry
+    // on small screens, right-align the readout to the page edge so it never clips
+    const hx = A.wide ? bx - gw : W - 12;
+    const hud = mk("text", { class: "arm-hud" + (A.wide ? "" : " small"), x: hx, y: by + 22 * Math.max(k, 0.8),
+      "text-anchor": A.wide ? "start" : "end" }, armSvg);
+    A.R.hud = ["/joint_states", "", "", ""].map((s, i) =>
+      mk("tspan", { x: hx, dy: i ? "1.35em" : 0 }, hud));
+    A.R.hud[0].textContent = "/joint_states";
+  }
+
+  const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+  const deg = (a) => (a * 180) / Math.PI;
+
+  function ik(tx, ty) {
+    const { L1, L2, L3 } = A;
+    ty = Math.max(ty, 6);                            // nothing below the table
+    const d = Math.hypot(tx, ty) || 1;
+    const ux = tx / d, uy = ty / d;                  // approach radially
+    let wx = tx - ux * L3, wy = ty - uy * L3;
+    let r = Math.hypot(wx, wy) || 1;
+    const rmax = L1 + L2 - 0.5, rmin = Math.abs(L1 - L2) + L1 * 0.35;
+    let reachable = true;
+    if (r > rmax) { wx *= rmax / r; wy *= rmax / r; r = rmax; reachable = false; }
+    if (r < rmin) { wx *= rmin / r; wy *= rmin / r; r = rmin; }
+    const c2 = Math.max(-1, Math.min(1, (r * r - L1 * L1 - L2 * L2) / (2 * L1 * L2)));
+    const sols = [Math.acos(c2), -Math.acos(c2)].map((q2) => {
+      const q1 = Math.atan2(wy, wx) - Math.atan2(L2 * Math.sin(q2), L1 + L2 * Math.cos(q2));
+      const q3 = Math.atan2(uy, ux) - q1 - q2;
+      const ok = Math.sin(q1) > -0.05;               // elbow stays above the table
+      // stay close to the current pose, but prefer the elbow up (looks like a real arm)
+      const cost = Math.abs(wrap(q1 - A.q[0])) + Math.abs(wrap(q2 - A.q[1])) + (ok ? 0 : 10)
+        - 0.7 * Math.sin(q1);
+      return { q: [q1, q2, q3], cost };
+    });
+    sols.sort((a, b) => a.cost - b.cost);
+    return { q: sols[0].q, reachable };
+  }
+
+  function stepArm() {
+    if (!A.R.g1) return;
+    const hb = hero.getBoundingClientRect().bottom;
+    if (hb < -40) return;                            // scrolled away: sleep
+    A.t += 1 / 60; A.frame++;
+
+    const idle = !P.inside || performance.now() - idleSince > 6000;
+    let tx, ty;
+    if (idle) {
+      const ang = Math.PI / 2 + 0.95 * Math.sin(A.t * 0.55);
+      const rad = (A.L1 + A.L2) * 0.8 + 18 * Math.sin(A.t * 1.3);
+      tx = rad * Math.cos(ang); ty = rad * Math.sin(ang);
+    } else {
+      tx = P.x - A.sx; ty = A.sy - (P.y + scrollY);
+    }
+    const { q: qT, reachable } = ik(tx, ty);
+    const vmax = still ? 1 : 0.075;                  // rad / frame
+    for (let i = 0; i < 3; i++) {
+      const d = wrap(qT[i] - A.q[i]);
+      A.q[i] += Math.max(-vmax, Math.min(vmax, d * 0.2));
+    }
+
+    // forward kinematics → where the gripper tip is on the page
+    const [q1, q2, q3] = A.q;
+    const ex = A.L1 * Math.cos(q1) + A.L2 * Math.cos(q1 + q2) + A.L3 * Math.cos(q1 + q2 + q3);
+    const ey = A.L1 * Math.sin(q1) + A.L2 * Math.sin(q1 + q2) + A.L3 * Math.sin(q1 + q2 + q3);
+    const eeX = A.sx + ex, eeY = A.sy - ey - scrollY;   // viewport coords
+    const dCur = Math.hypot(P.x - eeX, P.y - eeY);
+
+    const grasp = !idle && P.down && dCur < 30;
+    if (grasp && !A.grasping) A.grasps++;
+    A.grasping = grasp;
+    const gripT = grasp ? 3.2 : !idle && dCur < 140 ? 15 : 10;
+    A.grip += (gripT - A.grip) * 0.25;
+    const k = A.L1 / 140;
+    const contact = grasp && A.grip < 4.5;
+
+    A.R.g1.setAttribute("transform", `rotate(${-deg(q1)})`);
+    A.R.g2.setAttribute("transform", `translate(${A.L1},0) rotate(${-deg(q2)})`);
+    A.R.g3.setAttribute("transform", `translate(${A.L2},0) rotate(${-deg(q3)})`);
+    for (const f of A.R.f) {
+      f.g.setAttribute("transform", `translate(0,${f.s * (A.grip + 3) * k})`);
+      f.pad.classList.toggle("on", contact);
+    }
+    A.R.ws.classList.toggle("show", !idle && !reachable);
+
+    if (A.frame % 4 === 0) {
+      const fmt = (a) => (deg(wrap(a)) >= 0 ? " " : "") + deg(wrap(a)).toFixed(1).padStart(6) + "°";
+      const force = contact ? (0.82 + 0.06 * Math.sin(A.t * 11)).toFixed(2) : "0.00";
+      const status = grasp ? "grasp ✓" : idle ? "idle: scanning" : reachable ? "tracking" : "out of workspace";
+      const n = A.grasps ? `${A.wide ? "   " : " "}(${A.grasps} grasp${A.grasps > 1 ? "s" : ""})` : "";
+      if (A.wide) {
+        A.R.hud[1].textContent = `q   [${fmt(q1)},${fmt(q2)},${fmt(q3)} ]`;
+        A.R.hud[2].textContent = `grip ${(A.grip * 2).toFixed(1).padStart(4)} mm   f ${force} N`;
+      } else {
+        const r = (a) => Math.round(deg(wrap(a)));
+        A.R.hud[1].textContent = `q [${r(q1)}°, ${r(q2)}°, ${r(q3)}°]`;
+        A.R.hud[2].textContent = `grip ${Math.round(A.grip * 2)}mm · ${force}N`;
+      }
+      A.R.hud[3].textContent = status + n;
+      A.R.hud[3].setAttribute("class", grasp ? "hl" : "");
+    }
+  }
+
+  buildArm();
+  addEventListener("resize", buildArm);
+  addEventListener("load", buildArm);
+  document.fonts && document.fonts.ready.then(buildArm);
+
   /* ---------- main loop ---------- */
   function frame() {
     if (!still) { stepGrid(); stepLetters(); }
     stepEyes();
+    stepArm();
     if (fine) stepCursor();
     requestAnimationFrame(frame);
   }

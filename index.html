@@ -15,6 +15,9 @@
   <!-- tactile sensor grid: lights up where the cursor "presses" -->
   <canvas id="taxels" aria-hidden="true"></canvas>
 
+  <!-- a little 3-DoF arm that tracks (and grabs) the cursor -->
+  <svg id="arm" aria-hidden="true"></svg>
+
   <!-- custom cursor -->
   <div class="cursor-ring" aria-hidden="true"></div>
   <div class="cursor-dot" aria-hidden="true"></div>
@@ -37,11 +40,12 @@
       <nav class="links mono" aria-label="Contact">
         <a class="magnet" data-email="jaewony|kaist.ac.kr" href="#">email</a>
         <a class="magnet" href="https://github.com/jaewony-agilab">github</a>
+        <a class="magnet" href="https://www.linkedin.com/in/jaewony-ai/">linkedin</a>
         <a class="magnet" href="#" data-todo>scholar</a>
         <a class="magnet" href="#" data-todo>cv</a>
       </nav>
 
-      <p class="mono hint">psst: press &amp; drag anywhere</p>
+      <p class="mono hint">psst: press &amp; drag anywhere, or click near the gripper to hand the robot your cursor</p>
     </header>
 
     <section id="about">
