@@ -396,10 +396,10 @@
     if (A.wide) {                       // stand in the empty right margin
       A.L1 = A.L2 = Math.min(150, gutter * 0.55);
       bx = mr.right + gutter * 0.42;
-      // stand on a "floor" just below the contact buttons, so the arm rises
-      // right alongside the "I teach robots to feel things" line
-      const lr = document.querySelector(".links").getBoundingClientRect();
-      by = lr.bottom + scrollY + 22;
+      // the "floor" is level with the "I teach robots to feel things" line,
+      // so the arm towers up beside the name
+      const tr = document.querySelector(".tagline").getBoundingClientRect();
+      by = tr.top + scrollY + tr.height * 0.55;
     } else {                            // tuck into the hero's bottom-right corner
       A.L1 = A.L2 = Math.max(62, Math.min(95, W * 0.19));
       bx = W - A.L1 * 0.75;
