@@ -148,13 +148,14 @@ section > p { max-width: 62ch; }
 .timeline { list-style: none; padding: 0; margin: 0; }
 .timeline li {
   display: grid;
-  grid-template-columns: 172px 1fr;
+  grid-template-columns: 112px 1fr;
   gap: 16px;
   padding: 14px 0;
   border-top: 1.5px dashed var(--line);
 }
 .timeline li:last-child { border-bottom: 1.5px dashed var(--line); }
 .when { color: var(--muted); padding-top: 4px; white-space: nowrap; }
+.when .to { display: block; }   /* every range breaks after the dash */
 .what small { display: block; color: var(--muted); font-size: 0.9rem; line-height: 1.45; margin-top: 2px; }
 
 footer {
@@ -222,6 +223,7 @@ footer {
   body { font-size: 16px; }
   .hero { min-height: 0; padding: 22vh 0 48px; }
   .timeline li { grid-template-columns: 1fr; gap: 2px; }
+  .when .to { display: inline; margin-left: 0.5em; }
   .card { padding: 18px; }
 }
 
