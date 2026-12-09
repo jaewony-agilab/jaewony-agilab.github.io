@@ -34,8 +34,6 @@
     }
     P.x = e.clientX; P.y = e.clientY; P.inside = true; lastMove = now;
   }, { passive: true });
-  const hint = document.querySelector(".hint");
-  if (hint && !fine) hint.textContent = "psst: touch & drag anywhere, or poke the robot's gripper";
   addEventListener("pointerdown", (e) => {
     // pressing on empty paper shouldn't start a text selection
     if (fine && !e.target.closest("p, h2, h3, li, a, footer, .card")) e.preventDefault();
@@ -73,7 +71,7 @@
    * Tight boxes around every line of text (page coordinates), so the grid and
    * the cursor can back off and stay out of the way of reading.
    */
-  const TEXT = ".kicker, .name .word, .tagline, .hint, section h2, section p, .timeline li, footer";
+  const TEXT = ".kicker, .name .word, .tagline, section h2, section p, .timeline li, footer";
   const PAD = 6, SOFT = 14;          // breathing room, then a soft fade edge
   let mask = [];
   function measureMask() {
@@ -204,11 +202,14 @@
         s.className = "l";
         s.textContent = ch;
         frag.appendChild(s);
-        letters.push({ el: s, cx: 0, cy: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0 });
+        letters.push({ el: s, ch, cx: 0, cy: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, rot: 0, held: false, gx: 0, gy: 0 });
       }
       word.replaceChild(frag, n);
     });
   });
+  // the eyes are pick-up-able too (it's a bit gross, that's the point)
+  document.querySelectorAll(".name .eye").forEach((e) =>
+    letters.push({ el: e, ch: "o", cx: 0, cy: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, rot: 0, held: false, gx: 0, gy: 0 }));
 
   function measureLetters() {
     for (const L of letters) {
@@ -223,13 +224,20 @@
   document.fonts && document.fonts.ready.then(measureLetters);
   measureLetters();
 
-  letters.forEach((L) =>
-    L.el.addEventListener("pointerdown", () => { L.vy -= 14; L.vx += (Math.random() - 0.5) * 8; })
-  );
-
   function stepLetters() {
     const R = 120;
     for (const L of letters) {
+      if (L.held) {
+        // carried by the gripper: glue to the tool centre point, slide into the pinch
+        L.gx *= 0.85; L.gy *= 0.85;
+        const nx = A.tcp.x + L.gx - L.cx, ny = A.tcp.y + scrollY + L.gy - L.cy;
+        L.vx = nx - L.x; L.vy = ny - L.y;
+        L.x = nx; L.y = ny;
+        L.rot += (Math.max(-28, Math.min(28, L.vx * 2.5)) - L.rot) * 0.2;   // dangle
+        L.el.style.transform = `translate(${L.x.toFixed(2)}px,${L.y.toFixed(2)}px) rotate(${L.rot.toFixed(2)}deg) scale(0.94,1.07)`;
+        L.el.classList.add("hot");
+        continue;
+      }
       let fx = 0, fy = 0, near = 0;
       if (P.inside) {
         const dx = L.cx + L.x - P.x, dy = L.cy - scrollY + L.y - P.y;
@@ -245,8 +253,9 @@
       L.vy = (L.vy + fy - L.y * 0.09) * 0.78;
       L.x += L.vx; L.y += L.vy;
       L.sq += (near - L.sq) * 0.2;
+      L.rot *= 0.86;
       const sy = 1 - L.sq * 0.28, sx = 1 + L.sq * 0.16;
-      L.el.style.transform = `translate(${L.x.toFixed(2)}px,${L.y.toFixed(2)}px) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
+      L.el.style.transform = `translate(${L.x.toFixed(2)}px,${L.y.toFixed(2)}px) rotate(${L.rot.toFixed(2)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
       L.el.classList.toggle("hot", near > 0.45);
     }
   }
@@ -373,6 +382,7 @@
   const A = {
     q: [Math.PI * 0.62, -2.5, 1.2],   // start folded up
     grip: 10, grasps: 0, grasping: false, t: 0, frame: 0,
+    tcp: { x: -999, y: -999 }, held: null,
     L1: 0, L2: 0, L3: 0, sx: 0, sy: 0, wide: false, R: {},
   };
   let idleSince = performance.now();
@@ -393,9 +403,19 @@
     const gutter = W - mr.right;
     A.wide = gutter > 230;
     let bx, by;
-    if (A.wide) {                       // stand in the empty right margin
+    // where the name/tagline text actually starts and ends
+    let textLeft = Infinity, textRight = 0;
+    const rg = document.createRange();
+    document.querySelectorAll(".name .word, .tagline").forEach((el) => {
+      rg.selectNodeContents(el);
+      for (const r of rg.getClientRects()) {
+        textLeft = Math.min(textLeft, r.left);
+        textRight = Math.max(textRight, r.right);
+      }
+    });
+    if (A.wide) {                       // stand just right of the text
       A.L1 = A.L2 = Math.min(150, gutter * 0.55);
-      bx = mr.right + gutter * 0.42;
+      bx = Math.min(textRight + A.L1 * 1.1, W - A.L1 * 0.9);
       // the "floor" is level with the "I teach robots to feel things" line,
       // so the arm towers up beside the name
       const tr = document.querySelector(".tagline").getBoundingClientRect();
@@ -405,13 +425,19 @@
       bx = W - A.L1 * 0.75;
       by = bottom - 34;
     }
-    A.L3 = A.L1 * 0.44;
+    A.L3 = A.L1 * 0.6;                   // wrist joint → tool centre point (between the pads)
     const k = A.L1 / 140;                // stroke/size scale
-    A.sx = bx; A.sy = by - 24 * k;
+    A.k = k;
+    // linear rail: home is bx; it can drive left to reach the far letters
+    A.home = bx;
+    A.railMin = Math.min(bx, textLeft + A.L1 * 0.5);
+    A.bx = bx;
+    A.sx = bx; A.sy = by - 40 * k; A.by = by;
 
     armSvg.setAttribute("width", W);
     armSvg.setAttribute("height", bottom + 80);
     armSvg.innerHTML = "";
+    A.R.rail = null;
     const defs = mk("defs", {}, armSvg);
     for (const [id, col] of [["ax", "var(--accent)"], ["ay", "var(--ink)"]]) {
       const m = mk("marker", { id: "arr-" + id, viewBox: "0 0 6 6", refX: 5, refY: 3,
@@ -419,59 +445,96 @@
       mk("path", { d: "M0,0 L6,3 L0,6 z", fill: col }, m);
     }
 
-    // workspace boundary
-    const reach = A.L1 + A.L2 + A.L3;
-    A.R.ws = mk("path", { class: "arm-ws",
-      d: `M${A.sx - reach},${A.sy} A${reach},${reach} 0 0 1 ${A.sx + reach},${A.sy}` }, armSvg);
+    const gw = 70 * k;
+    // the rail track the base slides along
+    if (A.railMin < bx) {
+      A.R.rail = mk("g", { class: "arm-rail" }, armSvg);
+      for (const dy of [-1.5, 1.5]) mk("line", { x1: A.railMin - gw, y1: by + dy, x2: bx + gw, y2: by + dy }, A.R.rail);
+    }
 
-    // ground + pedestal (engineering-drawing style hatching)
+    // everything below moves with the base carriage
     const g0 = mk("g", { transform: `translate(${bx},${by})` }, armSvg);
-    const gw = 62 * k;
+    A.R.g0 = g0;
+    // workspace boundary
+    const reach = A.L1 + A.L2 + A.L3, wy = A.sy - by;
+    A.R.ws = mk("path", { class: "arm-ws",
+      d: `M${-reach},${wy} A${reach},${reach} 0 0 1 ${reach},${wy}` }, g0);
+    // ground (engineering-drawing hatching), base plate, pedestal
     mk("line", { x1: -gw, y1: 0, x2: gw, y2: 0, class: "arm-line" }, g0);
     for (let x = -gw + 6; x <= gw; x += 9) mk("line", { x1: x, y1: 1, x2: x - 7, y2: 9, class: "arm-hatch" }, g0);
-    mk("path", { d: `M${-30 * k},0 L${-18 * k},${-24 * k} L${18 * k},${-24 * k} L${30 * k},0 z`, class: "arm-body" }, g0);
+    mk("rect", { x: -46 * k, y: -9 * k, width: 92 * k, height: 9 * k, rx: 2 * k, class: "arm-body" }, g0);
+    mk("path", { d: `M${-33 * k},${-9 * k} L${-24 * k},${-40 * k} L${24 * k},${-40 * k} L${33 * k},${-9 * k} z`,
+      class: "arm-body" }, g0);
+    for (const x of [-37, 37]) mk("circle", { cx: x * k, cy: -4.5 * k, r: 1.8 * k, class: "arm-bolt" }, g0);
 
-    const w1 = 24 * k, w2 = 19 * k, w3 = 13 * k;
-    const link = (parent, L, w) =>
-      mk("rect", { x: -w / 2, y: -w / 2, width: L + w, height: w, rx: w / 2, class: "arm-body" }, parent);
-    const joint = (parent, r) => {
-      mk("circle", { r, class: "arm-joint" }, parent);
-      mk("circle", { r: r * 0.38, class: "arm-pin" }, parent);
+    // a tapered link with a panel seam, like a cast aluminium arm segment
+    const link = (parent, L, wa, wb) => {
+      mk("path", { d: `M0,${-wa / 2} L${L},${-wb / 2} L${L},${wb / 2} L0,${wa / 2} z`, class: "arm-body" }, parent);
+      mk("line", { x1: wa * 0.5, y1: -wa * 0.2, x2: L - wb * 0.5, y2: -wb * 0.2, class: "arm-seam" }, parent);
+    };
+    // joint housing: drum + cap + pin
+    const housing = (parent, r, led) => {
+      const g = mk("g", {}, parent);
+      mk("circle", { r, class: "arm-body" }, g);
+      mk("circle", { r: r * 0.64, class: "arm-cap" + (led ? " led" : "") }, g);
+      mk("circle", { r: r * 0.2, class: "arm-pin" }, g);
+      return g;
     };
 
-    const base = mk("g", { transform: `translate(${A.sx - bx},${A.sy - by})` }, g0);
+    const base = mk("g", { transform: `translate(0,${A.sy - by})` }, g0);
     A.R.g1 = mk("g", {}, base);
-    link(A.R.g1, A.L1, w1);
+    link(A.R.g1, A.L1, 40 * k, 31 * k);
+    housing(A.R.g1, 27 * k);
     A.R.g2 = mk("g", {}, A.R.g1);
-    link(A.R.g2, A.L2, w2);
+    link(A.R.g2, A.L2, 31 * k, 23 * k);
+    housing(A.R.g2, 22 * k);
     A.R.g3 = mk("g", {}, A.R.g2);
 
-    // wrist + palm + two fingers with tactile pads
-    const Lw = A.L3 * 0.36, G = 17 * k, ft = 6 * k;
-    mk("rect", { x: -w3 / 2, y: -w3 / 2, width: Lw + w3 / 2, height: w3, rx: 3 * k, class: "arm-body" }, A.R.g3);
-    mk("rect", { x: Lw, y: -G, width: 7 * k, height: 2 * G, rx: 2 * k, class: "arm-body" }, A.R.g3);
+    /* parallel-jaw gripper (local x = approach direction, tool centre at x = L3)
+     * wrist drum → flange → actuator housing → two sliding fingers with
+     * rubber pads; each pad carries a little row of taxels.               */
+    const T = A.L3, w3 = 22 * k, Lw = T * 0.3;
+    const xb = Lw + 5 * k + 19 * k;              // front face of the housing
+    const G = 28 * k;                            // housing half-height
+    const tip = T + 9 * k;                       // fingertips run a bit past the TCP
+    mk("rect", { x: 0, y: -w3 / 2, width: Lw, height: w3, class: "arm-body" }, A.R.g3);
+    mk("rect", { x: Lw, y: -w3 / 2 - 5 * k, width: 5 * k, height: w3 + 10 * k, rx: 1.5 * k, class: "arm-body" }, A.R.g3);
+    mk("rect", { x: Lw + 5 * k, y: -G, width: 19 * k, height: 2 * G, rx: 4 * k, class: "arm-body" }, A.R.g3);
+    mk("line", { x1: xb - 4 * k, y1: -G + 5 * k, x2: xb - 4 * k, y2: G - 5 * k, class: "arm-seam" }, A.R.g3);
     A.R.f = [-1, 1].map((s) => {
       const g = mk("g", {}, A.R.g3);
-      mk("rect", { x: Lw + 5 * k, y: -ft / 2, width: A.L3 - Lw - 5 * k, height: ft, rx: 2 * k, class: "arm-body" }, g);
-      const pad = mk("rect", { x: A.L3 - 10 * k, y: s < 0 ? ft / 2 - 0.5 : -ft / 2 - 3 * k + 0.5,
-        width: 8 * k, height: 3 * k, rx: 1, class: "arm-pad" }, g);
-      return { g, pad, s };
+      const o = s;                               // outward side
+      const mid = xb + (tip - xb) * 0.42;
+      mk("path", { d: `M${xb - 3 * k},0 L${tip},0 L${tip},${o * 6 * k} L${mid},${o * 12 * k} L${xb - 3 * k},${o * 12 * k} z`,
+        class: "arm-body" }, g);
+      // rubber pad on the inner face, protruding toward the other finger
+      const px = T - 9 * k, pl = tip - 1.5 * k - px, ph = 4.5 * k;
+      mk("rect", { x: px, y: o < 0 ? 0 : -ph, width: pl, height: ph, rx: 1.5 * k, class: "arm-pad" }, g);
+      const taxels = [];
+      for (let i = 0; i < 4; i++) {
+        taxels.push(mk("circle", { cx: px + pl * (i + 0.5) / 4, cy: o < 0 ? ph / 2 : -ph / 2,
+          r: 1.15 * k, class: "arm-taxel" }, g));
+      }
+      return { g, s, taxels };
     });
-    // end-effector frame
-    const ax = 20 * k;
-    mk("line", { x1: A.L3, y1: 0, x2: A.L3 + ax, y2: 0, class: "arm-axis x", "marker-end": "url(#arr-ax)" }, A.R.g3);
-    mk("line", { x1: A.L3, y1: 0, x2: A.L3, y2: -ax, class: "arm-axis y", "marker-end": "url(#arr-ay)" }, A.R.g3);
+    housing(A.R.g3, 16 * k, true);              // wrist drum with a status ring
 
-    // joints drawn last so they sit on top of the links
-    joint(A.R.g1, w1 * 0.42);
-    A.R.j2 = mk("g", {}, A.R.g2); joint(A.R.j2, w2 * 0.42);
-    A.R.j3 = mk("g", {}, A.R.g3); joint(A.R.j3, w3 * 0.48);
-    A.R.g2.appendChild(A.R.g3);           // keep the chain order after the joint group
+    // tool frame at the TCP
+    const ax = 18 * k;
+    mk("line", { x1: T, y1: 0, x2: T + ax + 10 * k, y2: 0, class: "arm-axis x", "marker-end": "url(#arr-ax)" }, A.R.g3);
+    mk("line", { x1: T, y1: 0, x2: T, y2: -ax, class: "arm-axis y", "marker-end": "url(#arr-ay)" }, A.R.g3);
+
+    // draw order: each joint housing above its own link, next link above that
+    A.R.g1.appendChild(A.R.g2);
+    A.R.g2.appendChild(A.R.g3);
 
     // telemetry
     // on small screens, right-align the readout to the page edge so it never clips
     const hx = A.wide ? bx - gw : W - 12;
-    const hud = mk("text", { class: "arm-hud" + (A.wide ? "" : " small"), x: hx, y: by + 22 * Math.max(k, 0.8),
+    const ly = by + 24 * Math.max(k, 0.8);
+    mk("text", { class: "arm-label" + (A.wide ? "" : " small"), x: hx, y: ly, "text-anchor": A.wide ? "start" : "end" },
+      armSvg).textContent = fine ? "Use me! (click to grab stuff)" : "Use me! (tap to grab stuff)";
+    const hud = mk("text", { class: "arm-hud" + (A.wide ? "" : " small"), x: hx, y: ly + (A.wide ? 20 : 16),
       "text-anchor": A.wide ? "start" : "end" }, armSvg);
     A.R.hud = ["/joint_states", "", "", ""].map((s, i) =>
       mk("tspan", { x: hx, dy: i ? "1.35em" : 0 }, hud));
@@ -484,8 +547,12 @@
   function ik(tx, ty) {
     const { L1, L2, L3 } = A;
     ty = Math.max(ty, 6);                            // nothing below the table
-    const d = Math.hypot(tx, ty) || 1;
-    const ux = tx / d, uy = ty / d;                  // approach radially
+    // approach direction: radial for high targets, top-down for low/close
+    // ones (like picking something off a table), blended in between
+    const radial = Math.atan2(ty, tx);
+    const s = Math.max(0, Math.min(1, (ty - 0.25 * L1) / (0.9 * L1)));
+    const app = -Math.PI / 2 + wrap(radial + Math.PI / 2) * s;
+    const ux = Math.cos(app), uy = Math.sin(app);
     let wx = tx - ux * L3, wy = ty - uy * L3;
     let r = Math.hypot(wx, wy) || 1;
     const rmax = L1 + L2 - 0.5, rmin = Math.abs(L1 - L2) + L1 * 0.35;
@@ -513,6 +580,21 @@
     A.t += 1 / 60; A.frame++;
 
     const idle = !P.inside || performance.now() - idleSince > 6000;
+
+    // drive along the rail when asked to grab something out of reach,
+    // linger a moment after release, then go home
+    const now = performance.now();
+    const pressing = P.inside && P.down && P.y + scrollY < hero.getBoundingClientRect().bottom + scrollY;
+    if (pressing || A.held) A.lastActive = now;
+    let want = A.home;
+    if (!idle && (pressing || A.held)) {
+      const comfy = (A.L1 + A.L2) * 0.75;
+      if (P.x < A.bx - comfy || A.bx < A.home) want = Math.max(A.railMin, Math.min(A.home, P.x + comfy));
+    } else if (now - (A.lastActive || 0) < 900) want = A.bx;
+    A.bx += Math.max(-10, Math.min(10, (want - A.bx) * 0.12));
+    A.sx = A.bx;
+    A.R.g0.setAttribute("transform", `translate(${A.bx.toFixed(2)},${A.by})`);
+    if (A.R.rail) A.R.rail.classList.toggle("show", A.bx < A.home - 2);   // track only shows while driving
     let tx, ty;
     if (idle) {
       const ang = Math.PI / 2 + 0.95 * Math.sin(A.t * 0.55);
@@ -535,35 +617,63 @@
     const eeX = A.sx + ex, eeY = A.sy - ey - scrollY;   // viewport coords
     const dCur = Math.hypot(P.x - eeX, P.y - eeY);
 
-    const grasp = !idle && P.down && dCur < 30;
-    if (grasp && !A.grasping) A.grasps++;
+    A.tcp.x = eeX; A.tcp.y = eeY;
+    // close when the cursor is between the pads; once closed, hold on until release
+    // (the arm may lag behind a fast drag; that shouldn't drop the payload)
+    const grasp = P.inside && P.down && (A.grasping || (!idle && dCur < 30));
+    if (grasp && !A.grasping) {
+      A.grasps++;
+      // anything under the pads? pick the closest letter (or eye)
+      let best = null, bd = Infinity;
+      for (const L of letters) {
+        const r = L.el.getBoundingClientRect();
+        const d = Math.hypot(r.left + r.width / 2 - eeX, r.top + r.height / 2 - eeY);
+        if (d < Math.max(r.width, r.height) * 0.6 && d < bd) { best = L; bd = d; }
+      }
+      if (best) {
+        const r = best.el.getBoundingClientRect();
+        best.held = true;
+        best.gx = r.left + r.width / 2 - eeX;
+        best.gy = r.top + r.height / 2 - eeY;
+        A.held = best;
+        armSvg.classList.add("holding");     // gripper in front of the text while carrying
+      }
+    }
+    if (!grasp && A.held) {                  // let go: the spring in stepLetters brings it home
+      A.held.held = false;
+      A.held = null;
+      armSvg.classList.remove("holding");
+    }
     A.grasping = grasp;
-    const gripT = grasp ? 3.2 : !idle && dCur < 140 ? 15 : 10;
+    // A.grip = half gap between pad faces, in scaled units
+    const gripT = A.held ? 5 : grasp ? 0.6 : !idle && dCur < 140 ? 16 : 9;
     A.grip += (gripT - A.grip) * 0.25;
-    const k = A.L1 / 140;
-    const contact = grasp && A.grip < 4.5;
+    const k = A.k;
+    const contact = grasp && A.grip < (A.held ? 6.5 : 2);
 
     A.R.g1.setAttribute("transform", `rotate(${-deg(q1)})`);
     A.R.g2.setAttribute("transform", `translate(${A.L1},0) rotate(${-deg(q2)})`);
     A.R.g3.setAttribute("transform", `translate(${A.L2},0) rotate(${-deg(q3)})`);
     for (const f of A.R.f) {
-      f.g.setAttribute("transform", `translate(0,${f.s * (A.grip + 3) * k})`);
-      f.pad.classList.toggle("on", contact);
+      f.g.setAttribute("transform", `translate(0,${f.s * ((A.grip + 4.5) * k + 3)})`);
+      // pressure ripples along the pad: middle taxels press hardest
+      f.taxels.forEach((t, i) => t.setAttribute("class", "arm-taxel" +
+        (contact ? (i === 1 || i === 2 ? " hot" : " on") : "")));
     }
     A.R.ws.classList.toggle("show", !idle && !reachable);
 
     if (A.frame % 4 === 0) {
       const fmt = (a) => (deg(wrap(a)) >= 0 ? " " : "") + deg(wrap(a)).toFixed(1).padStart(6) + "°";
-      const force = contact ? (0.82 + 0.06 * Math.sin(A.t * 11)).toFixed(2) : "0.00";
-      const status = grasp ? "grasp ✓" : idle ? "idle: scanning" : reachable ? "tracking" : "out of workspace";
+      const force = contact ? ((A.held ? 1.9 : 0.82) + 0.06 * Math.sin(A.t * 11)).toFixed(2) : "0.00";
+      const status = A.held ? `holding "${A.held.ch}"` : grasp ? "grasp ✓" : idle ? "idle: scanning" : reachable ? "tracking" : "out of workspace";
       const n = A.grasps ? `${A.wide ? "   " : " "}(${A.grasps} grasp${A.grasps > 1 ? "s" : ""})` : "";
       if (A.wide) {
         A.R.hud[1].textContent = `q   [${fmt(q1)},${fmt(q2)},${fmt(q3)} ]`;
-        A.R.hud[2].textContent = `grip ${(A.grip * 2).toFixed(1).padStart(4)} mm   f ${force} N`;
+        A.R.hud[2].textContent = `grip ${(A.grip * 2 + 4).toFixed(1).padStart(4)} mm   f ${force} N`;
       } else {
         const r = (a) => Math.round(deg(wrap(a)));
         A.R.hud[1].textContent = `q [${r(q1)}°, ${r(q2)}°, ${r(q3)}°]`;
-        A.R.hud[2].textContent = `grip ${Math.round(A.grip * 2)}mm · ${force}N`;
+        A.R.hud[2].textContent = `grip ${Math.round(A.grip * 2 + 4)}mm · ${force}N`;
       }
       A.R.hud[3].textContent = status + n;
       A.R.hud[3].setAttribute("class", grasp ? "hl" : "");
