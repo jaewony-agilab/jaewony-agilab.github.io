@@ -139,6 +139,7 @@
     if (still) stepGrid();
   }
   readTheme();
+  window.__retheme = readTheme;          // lets a local colour-tuning tool repaint the canvas
 
   // pressure → colour: faint ink → accent → hot accent-2, scaled by openness
   const lerp = (a, b, t) => (a + (b - a) * t) | 0;

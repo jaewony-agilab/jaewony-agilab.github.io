@@ -4,9 +4,14 @@
   --ink: #f0efec;
   --muted: #9d9c98;
   --accent: #66ff00;
-  --accent-2: #47ff72;                 /* hottest point of the heatmap / pressed taxels */
+  --accent-2: #abff73;                 /* hottest point of the heatmap / pressed taxels */
   --surface: #25272d;                  /* robot + card fill */
-  --surface-2: #3a3d42;                /* joint caps */
+  --surface-2: #3a3d42;                /* card details */
+  /* the robot is strictly monochrome; only its fingertip taxels use the highlight */
+  --robot-fill: #121214;
+  --robot-cap: #2a2a2d;
+  --robot-line: #f2f2f2;
+  --robot-dim: #8b8b8b;
   --card: color-mix(in srgb, var(--surface) 82%, transparent);
   --line: color-mix(in srgb, var(--ink) 14%, transparent);
   --sans: "Bricolage Grotesque", system-ui, sans-serif;
@@ -224,32 +229,32 @@ footer {
   pointer-events: none;
   overflow: visible;
 }
-.arm-body  { fill: var(--surface); stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
-.arm-line  { stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; }
-.arm-hatch { stroke: var(--ink); stroke-width: 1.2; opacity: 0.45; }
-.arm-seam  { stroke: var(--ink); stroke-width: 1.2; opacity: 0.22; stroke-linecap: round; }
-.arm-cap   { fill: var(--surface-2); stroke: var(--ink); stroke-width: 1.5; }
-.arm-cap.led { stroke: var(--accent); stroke-width: 2; }
-.arm-pin   { fill: var(--accent); }
-.arm-bolt  { fill: var(--ink); opacity: 0.55; }
-.arm-pad   { fill: #2d2a26; stroke: var(--ink); stroke-width: 1; }
-.arm-taxel { fill: var(--muted); transition: fill 0.08s; }
+.arm-body  { fill: var(--robot-fill); stroke: var(--robot-line); stroke-width: 2.2; stroke-linejoin: round; }
+.arm-line  { stroke: var(--robot-line); stroke-width: 2.2; stroke-linecap: round; }
+.arm-hatch { stroke: var(--robot-line); stroke-width: 1.2; opacity: 0.45; }
+.arm-seam  { stroke: var(--robot-line); stroke-width: 1.2; opacity: 0.22; stroke-linecap: round; }
+.arm-cap   { fill: var(--robot-cap); stroke: var(--robot-line); stroke-width: 1.5; }
+.arm-cap.led { stroke-width: 2.2; }
+.arm-pin   { fill: var(--robot-line); }
+.arm-bolt  { fill: var(--robot-line); opacity: 0.55; }
+.arm-pad   { fill: #2d2a26; stroke: var(--robot-line); stroke-width: 1; }
+.arm-taxel { fill: var(--robot-dim); transition: fill 0.08s; }
 .arm-taxel.on  { fill: var(--accent); }
 .arm-taxel.hot { fill: var(--accent-2); }
 .arm-ws {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--robot-line);
   stroke-width: 1.2;
   stroke-dasharray: 2 7;
   stroke-linecap: round;
   opacity: 0.12;
-  transition: opacity 0.3s, stroke 0.3s;
+  transition: opacity 0.3s;
 }
-.arm-ws.show { opacity: 0.45; stroke: var(--accent); }
+.arm-ws.show { opacity: 0.4; }
 #arm.holding { z-index: 2; }
 .arm-hud { font-family: var(--mono); font-size: 10.5px; fill: var(--muted); white-space: pre; }
 .arm-hud.small { font-size: 9px; }
-.arm-hud .hl { fill: var(--accent); }
+.arm-hud .hl { fill: var(--robot-line); }
 
 /* narrower screens: the arm lives in the hero's bottom-right corner, give it room */
 @media (max-width: 1100px) {
