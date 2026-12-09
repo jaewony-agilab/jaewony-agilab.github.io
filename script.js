@@ -449,21 +449,22 @@
     });
   }
 
-  /* ---------- the word "feel" wobbles ---------- */
-  const feel = document.querySelector(".squish");
-  if (feel && !still) {
-    feel.addEventListener("pointerenter", () => {
-      feel.animate(
-        [
-          { transform: "scale(1,1)" },
-          { transform: "scale(1.25,.75)" },
-          { transform: "scale(.85,1.15)" },
-          { transform: "scale(1.08,.94)" },
-          { transform: "scale(1,1)" },
-        ],
-        { duration: 600, easing: "ease-out" }
-      );
-    });
+  /* ---------- the words "feel" and "think" wobble ---------- */
+  if (!still) {
+    document.querySelectorAll(".squish").forEach((w) =>
+      w.addEventListener("pointerenter", () =>
+        w.animate(
+          [
+            { transform: "scale(1,1)" },
+            { transform: "scale(1.25,.75)" },
+            { transform: "scale(.85,1.15)" },
+            { transform: "scale(1.08,.94)" },
+            { transform: "scale(1,1)" },
+          ],
+          { duration: 600, easing: "ease-out" }
+        )
+      )
+    );
   }
 
   /* ---------- robot arm ----------
