@@ -303,7 +303,11 @@
   function stepCursor() {
     dot.style.transform = `translate(${P.x}px,${P.y}px)`;
     // fade toward the floor when hovering text (links stay bold)
-    const open = target ? 1 : openness(P.x, P.y + scrollY);
+    // in the robot's reach the ring becomes a spinning target lock (and stays visible over text)
+    const lock = !target && (A.inReach || A.grasping);
+    ring.classList.toggle("lock", lock);
+    ring.classList.toggle("gripping", !!A.grasping);
+    const open = target || lock ? 1 : openness(P.x, P.y + scrollY);
     C.fade += (open - C.fade) * 0.18;
     const op = P.inside ? 1 : 0;
     ring.style.opacity = op * (0.18 + 0.82 * C.fade);
@@ -317,6 +321,10 @@
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       tx = cx + (P.x - cx) * 0.2; ty = cy + (P.y - cy) * 0.2;
       w = r.width + 12; h = r.height + 10; a = 0;
+    } else if (lock) {
+      // target lock: bigger, round, slowly spinning; snaps tight while gripping
+      w = h = A.grasping ? 26 : 46;
+      a = C.a + 0.09;
     } else {
       const v = Math.hypot(P.vx, P.vy);
       if (v > 0.5) a = Math.atan2(P.vy, P.vx);
@@ -428,33 +436,14 @@
     A.L3 = A.L1 * 0.6;                   // wrist joint → tool centre point (between the pads)
     const k = A.L1 / 140;                // stroke/size scale
     A.k = k;
-    // linear rail: home is bx; it can drive left to reach the far letters
-    A.home = bx;
-    A.railMin = Math.min(bx, textLeft + A.L1 * 0.5);
-    A.bx = bx;
     A.sx = bx; A.sy = by - 40 * k; A.by = by;
 
     armSvg.setAttribute("width", W);
     armSvg.setAttribute("height", bottom + 80);
     armSvg.innerHTML = "";
-    A.R.rail = null;
-    const defs = mk("defs", {}, armSvg);
-    for (const [id, col] of [["ax", "var(--accent)"], ["ay", "var(--ink)"]]) {
-      const m = mk("marker", { id: "arr-" + id, viewBox: "0 0 6 6", refX: 5, refY: 3,
-        markerWidth: 5, markerHeight: 5, orient: "auto" }, defs);
-      mk("path", { d: "M0,0 L6,3 L0,6 z", fill: col }, m);
-    }
 
     const gw = 70 * k;
-    // the rail track the base slides along
-    if (A.railMin < bx) {
-      A.R.rail = mk("g", { class: "arm-rail" }, armSvg);
-      for (const dy of [-1.5, 1.5]) mk("line", { x1: A.railMin - gw, y1: by + dy, x2: bx + gw, y2: by + dy }, A.R.rail);
-    }
-
-    // everything below moves with the base carriage
     const g0 = mk("g", { transform: `translate(${bx},${by})` }, armSvg);
-    A.R.g0 = g0;
     // workspace boundary
     const reach = A.L1 + A.L2 + A.L3, wy = A.sy - by;
     A.R.ws = mk("path", { class: "arm-ws",
@@ -519,10 +508,6 @@
     });
     housing(A.R.g3, 16 * k, true);              // wrist drum with a status ring
 
-    // tool frame at the TCP
-    const ax = 18 * k;
-    mk("line", { x1: T, y1: 0, x2: T + ax + 10 * k, y2: 0, class: "arm-axis x", "marker-end": "url(#arr-ax)" }, A.R.g3);
-    mk("line", { x1: T, y1: 0, x2: T, y2: -ax, class: "arm-axis y", "marker-end": "url(#arr-ay)" }, A.R.g3);
 
     // draw order: each joint housing above its own link, next link above that
     A.R.g1.appendChild(A.R.g2);
@@ -581,20 +566,6 @@
 
     const idle = !P.inside || performance.now() - idleSince > 6000;
 
-    // drive along the rail when asked to grab something out of reach,
-    // linger a moment after release, then go home
-    const now = performance.now();
-    const pressing = P.inside && P.down && P.y + scrollY < hero.getBoundingClientRect().bottom + scrollY;
-    if (pressing || A.held) A.lastActive = now;
-    let want = A.home;
-    if (!idle && (pressing || A.held)) {
-      const comfy = (A.L1 + A.L2) * 0.75;
-      if (P.x < A.bx - comfy || A.bx < A.home) want = Math.max(A.railMin, Math.min(A.home, P.x + comfy));
-    } else if (now - (A.lastActive || 0) < 900) want = A.bx;
-    A.bx += Math.max(-10, Math.min(10, (want - A.bx) * 0.12));
-    A.sx = A.bx;
-    A.R.g0.setAttribute("transform", `translate(${A.bx.toFixed(2)},${A.by})`);
-    if (A.R.rail) A.R.rail.classList.toggle("show", A.bx < A.home - 2);   // track only shows while driving
     let tx, ty;
     if (idle) {
       const ang = Math.PI / 2 + 0.95 * Math.sin(A.t * 0.55);
@@ -618,6 +589,7 @@
     const dCur = Math.hypot(P.x - eeX, P.y - eeY);
 
     A.tcp.x = eeX; A.tcp.y = eeY;
+    A.inReach = !idle && reachable && P.inside;
     // close when the cursor is between the pads; once closed, hold on until release
     // (the arm may lag behind a fast drag; that shouldn't drop the payload)
     const grasp = P.inside && P.down && (A.grasping || (!idle && dCur < 30));
