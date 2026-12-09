@@ -518,7 +518,7 @@
     } else {                            // tuck into the hero's bottom-right corner
       A.L1 = A.L2 = Math.max(62, Math.min(95, W * 0.19));
       bx = W - A.L1 * 0.75;
-      by = bottom - 150;                // leave room underneath for the how-to + readout
+      by = bottom - 96;                 // leave room underneath for the readout
     }
     A.L3 = A.L1 * 0.6;                   // wrist joint → tool centre point (between the pads)
     const k = A.L1 / 140;                // stroke/size scale
@@ -602,34 +602,13 @@
 
     // telemetry
     // on small screens, right-align the readout to the page edge so it never clips
-    const hx = A.wide ? bx - gw : W - 26;
-    // a quiet how-to: to the right of the robot on wide screens, under it on small ones
-    const tips = [fine ? "click & hold to grab" : "tap & hold to grab", "release to let go"];
-    const tipX = A.wide ? bx + gw + 18 : hx;
-    const tipY = A.wide ? A.sy - 18 * k : by + 32 * Math.max(k, 0.8);
-    const howto = mk("text", { class: "arm-tip" + (A.wide ? "" : " small"), x: tipX, y: tipY,
-      "text-anchor": A.wide ? "start" : "end" }, armSvg);
-    tips.forEach((s, i) => (mk("tspan", { x: tipX, dy: i ? "1.5em" : 0 }, howto).textContent = s));
-    const ly = A.wide ? by + 22 * Math.max(k, 0.8) - 16 : tipY + 2 * 1.5 * 12;
+    const hx = A.wide ? bx - gw : W - 12;
+    const ly = by + 22 * Math.max(k, 0.8) - (A.wide ? 16 : 14);
     const hud = mk("text", { class: "arm-hud" + (A.wide ? "" : " small"), x: hx, y: ly + (A.wide ? 20 : 16),
       "text-anchor": A.wide ? "start" : "end" }, armSvg);
     A.R.hud = ["/joint_states", "", "", ""].map((s, i) =>
       mk("tspan", { x: hx, dy: i ? "1.35em" : 0 }, hud));
     A.R.hud[0].textContent = "/joint_states";
-    // placeholder readout (overwritten every few frames) so the panel fits the widest line
-    A.R.hud[1].textContent = A.wide ? "q   [ -100.0°, -100.0°, -100.0° ]" : "q [-100°, -100°, -100°]";
-    A.R.hud[2].textContent = A.wide ? "grip 36.0 mm   f 0.00 N" : "grip 36mm · 0.00N";
-    A.R.hud[3].textContent = A.wide ? "out of workspace   (99 grasps)" : "out of workspace (9 grasps)";
-
-    // a very subtle panel behind just the instructions (the robot still draws over it)
-    const tb = howto.getBBox();
-    const px = 14 * Math.max(k, 0.7), py = 10 * Math.max(k, 0.7);
-    const x0 = tb.x - px, x1 = Math.min(W - 8, tb.x + tb.width + px);
-    const y0 = tb.y - py, y1 = tb.y + tb.height + py;
-    const panel = document.createElementNS(NS, "rect");
-    for (const [a, v] of Object.entries({ x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 10, class: "arm-panel" }))
-      panel.setAttribute(a, v);
-    armSvg.insertBefore(panel, armSvg.firstChild);
   }
 
   const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };

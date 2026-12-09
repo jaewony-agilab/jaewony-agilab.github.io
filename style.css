@@ -260,13 +260,6 @@ footer {
   transition: opacity 0.3s, stroke 0.3s;
 }
 .arm-ws.show { opacity: 0.45; stroke: var(--accent); }
-.arm-panel {
-  fill: color-mix(in srgb, var(--surface) 38%, transparent);
-  stroke: color-mix(in srgb, var(--ink) 9%, transparent);
-  stroke-width: 1;
-}
-.arm-tip { font-family: var(--mono); font-size: 14.5px; fill: var(--muted); white-space: pre; }
-.arm-tip.small { font-size: 11px; }
 #arm.holding { z-index: 2; }
 .arm-hud { font-family: var(--mono); font-size: 10.5px; fill: var(--muted); white-space: pre; }
 .arm-hud.small { font-size: 9px; }
@@ -274,7 +267,7 @@ footer {
 
 /* narrower screens: the arm lives in the hero's bottom-right corner, give it room */
 @media (max-width: 1100px) {
-  .hero { padding-top: 72px; padding-bottom: 330px; }
+  .hero { padding-top: 72px; padding-bottom: 280px; }
 }
 @media (max-width: 560px) {
   .hero { padding-top: 16vh; }
