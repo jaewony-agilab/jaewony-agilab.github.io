@@ -59,12 +59,6 @@ a:hover { color: var(--accent); }
 }
 
 .kicker { color: var(--muted); margin: 0 0 8px; }
-.wave { display: inline-block; transform-origin: 70% 70%; animation: wave 2.4s ease-in-out infinite; }
-@keyframes wave {
-  0%, 60%, 100% { transform: rotate(0); }
-  10%, 30% { transform: rotate(14deg); }
-  20%, 40% { transform: rotate(-8deg); }
-}
 
 .name {
   font-size: clamp(3.4rem, 13vw, 8.6rem);
@@ -222,6 +216,5 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wave { animation: none; }
   .card, .card:hover { transition: none; transform: none; }
 }
