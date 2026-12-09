@@ -149,12 +149,6 @@
   }
   const toggle = document.querySelector(".theme-toggle");
   if (toggle) toggle.addEventListener("click", () => setTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
-  // follow the system setting live, unless the visitor picked one
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
-    let saved = null;
-    try { saved = localStorage.getItem("theme"); } catch (err) {}
-    if (!saved) setTheme(e.matches ? "dark" : "light", false);
-  });
 
   // pressure → colour: faint ink → accent → hot accent-2, scaled by openness
   const lerp = (a, b, t) => (a + (b - a) * t) | 0;
