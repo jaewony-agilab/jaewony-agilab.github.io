@@ -1,7 +1,8 @@
 /* Jaewon Youm, personal site.
  * Background: a grid of "taxels" (tactile pixels). The pointer presses on it,
  * pressure shows as a heatmap, and the markers get dragged sideways like the
- * marker dots on a GelSight pad. Also: letters you can push, eyes that watch,
+ * marker dots on a GelSight pad. Also: letters you can push, an "o" that is a
+ * servo joint, an "o" that is a tactile sensor,
  * and a jelly cursor that clings to links.
  */
 (() => {
@@ -36,7 +37,7 @@
   }, { passive: true });
   addEventListener("pointerdown", (e) => {
     // pressing on empty paper shouldn't start a text selection
-    if (fine && !e.target.closest("p, h2, h3, li, a, footer, .card, .theme-lab")) e.preventDefault();
+    if (fine && !e.target.closest("p, h2, h3, li, a, footer, .card")) e.preventDefault();
     P.down = true; P.x = e.clientX; P.y = e.clientY; P.inside = true;
     ripples.push({ x: e.clientX, y: e.clientY + scrollY, t: 0 });
   });
@@ -119,7 +120,7 @@
   }
 
   // theme colours for the canvas, read from the CSS variables
-  let INK = [22, 21, 19], ACC = [255, 77, 28], ACC2 = [255, 194, 26];
+  let INK = [240, 239, 236], ACC = [102, 255, 0], ACC2 = [71, 255, 114], MUTED = [157, 156, 152];
   function rgbOf(v, fallback) {
     v = v.trim();
     let m = v.match(/^#([0-9a-f]{3})$/i);
@@ -135,9 +136,10 @@
     INK = rgbOf(cs.getPropertyValue("--ink"), INK);
     ACC = rgbOf(cs.getPropertyValue("--accent"), ACC);
     ACC2 = rgbOf(cs.getPropertyValue("--accent-2"), ACC2);
+    MUTED = rgbOf(cs.getPropertyValue("--muted"), MUTED);
     if (still) stepGrid();
   }
-  window.__retheme = readTheme;          // the theme lab calls this after changing colours
+  readTheme();
 
   // pressure → colour: faint ink → accent → hot accent-2, scaled by openness
   const lerp = (a, b, t) => (a + (b - a) * t) | 0;
@@ -216,7 +218,7 @@
   const letters = [];
   document.querySelectorAll(".name .word").forEach((word) => {
     [...word.childNodes].forEach((n) => {
-      if (n.nodeType !== 3) return;               // leave the eyes alone
+      if (n.nodeType !== 3) return;               // leave the o-glyphs alone
       const frag = document.createDocumentFragment();
       for (const ch of n.textContent) {
         if (ch.trim() === "") continue;
@@ -229,8 +231,8 @@
       word.replaceChild(frag, n);
     });
   });
-  // the eyes are pick-up-able too (it's a bit gross, that's the point)
-  document.querySelectorAll(".name .eye").forEach((e) =>
+  // the two special o's can be picked up too
+  document.querySelectorAll(".name .o-glyph").forEach((e) =>
     letters.push({ el: e, ch: "o", cx: 0, cy: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, rot: 0, held: false, gx: 0, gy: 0 }));
 
   function measureLetters() {
@@ -285,30 +287,90 @@
     }
   }
 
-  /* ---------- eyes ---------- */
-  const eyes = [...document.querySelectorAll(".eye")];
-  function stepEyes() {
-    for (const e of eyes) {
-      const r = e.getBoundingClientRect();
-      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      const pupil = e.firstElementChild;
-      const max = (r.width - pupil.offsetWidth) / 2 - r.width * 0.12;
-      let dx = P.x - cx, dy = P.y - cy;
-      if (!P.inside) { dx = 0; dy = 0; }
-      const d = Math.hypot(dx, dy) || 1;
-      const m = Math.min(max, d / 6);
-      pupil.style.transform = `translate(${(dx / d) * m}px,${(dy / d) * m}px)`;
+  /* ---------- the two o's ----------
+   * Jaewon's "o" is a servo joint: encoder ticks + a horn that turns to point
+   * at you, speed-capped like a real servo.
+   * Youm's "o" is a tactile sensor pad: marker dots that light up and get
+   * pushed aside on the side the cursor presses from (GelSight-style).
+   */
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const add = (tag, attrs, parent) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e);
+    return e;
+  };
+  const glyphSvg = (el) => add("svg", { viewBox: "-50 -50 100 100", "aria-hidden": "true" }, el);
+
+  const servoEl = document.querySelector(".o-servo");
+  const servo = { a: -Math.PI / 2, horn: null };
+  if (servoEl) {
+    const s = glyphSvg(servoEl);
+    add("circle", { r: 43, class: "o-rim" }, s);
+    for (let i = 0; i < 12; i++) {
+      const t = (i / 12) * 2 * Math.PI, c = Math.cos(t), n = Math.sin(t);
+      add("line", { x1: c * 27, y1: n * 27, x2: c * 33, y2: n * 33, class: "o-tick" }, s);
+    }
+    servo.horn = add("g", {}, s);
+    add("rect", { x: -8, y: -8, width: 40, height: 16, rx: 8, class: "o-horn" }, servo.horn);
+    add("circle", { cx: 24, r: 3.2, class: "o-hole" }, servo.horn);
+    add("circle", { r: 9, class: "o-hub" }, s);
+  }
+
+  const tactEl = document.querySelector(".o-tactile");
+  const marks = [];
+  if (tactEl) {
+    const s = glyphSvg(tactEl);
+    add("circle", { r: 43, class: "o-rim" }, s);
+    for (let row = -3; row <= 3; row++) {
+      for (let col = -4; col <= 4; col++) {
+        const x = col * 10 + (row % 2 ? 5 : 0), y = row * 9.5;
+        if (x * x + y * y > 31 * 31) continue;
+        marks.push({ x, y, p: 0, c: add("circle", { cx: x, cy: y, r: 2.4, class: "o-mark" }, s) });
+      }
     }
   }
-  function blinkOnce() {
-    eyes.forEach((e) => e.classList.add("blink"));
-    setTimeout(() => eyes.forEach((e) => e.classList.remove("blink")), 140);
+
+  const tcol = (p) => {
+    const [a, b, t] = p < 0.5 ? [MUTED, ACC, p / 0.5] : [ACC, ACC2, (p - 0.5) / 0.5];
+    return `rgb(${lerp(a[0], b[0], t)},${lerp(a[1], b[1], t)},${lerp(a[2], b[2], t)})`;
+  };
+
+  function stepOs() {
+    if (servo.horn) {
+      const r = servoEl.getBoundingClientRect();
+      const want = P.inside
+        ? Math.atan2(P.y - (r.top + r.height / 2), P.x - (r.left + r.width / 2))
+        : -Math.PI / 2 + 0.7 * Math.sin(performance.now() / 1500);      // idle sweep
+      let d = want - servo.a;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      servo.a += Math.max(-0.1, Math.min(0.1, d * 0.2));
+      servo.horn.setAttribute("transform", `rotate(${((servo.a * 180) / Math.PI).toFixed(2)})`);
+    }
+    if (marks.length) {
+      const r = tactEl.getBoundingClientRect();
+      const sc = r.width / 100, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const R = r.width * 1.15;
+      const held = letters.some((L) => L.el === tactEl && L.held);
+      for (const m of marks) {
+        let p = 0, dx = 0, dy = 0;
+        if (P.inside) {
+          const vx = cx + m.x * sc - P.x, vy = cy + m.y * sc - P.y;
+          const d = Math.hypot(vx, vy) || 1;
+          p = Math.max(0, 1 - d / R);
+          p *= p;
+          dx = (vx / d) * p * 6; dy = (vy / d) * p * 6;     // pushed away from the press
+        }
+        if (held) p = Math.max(p, 0.7 + 0.15 * Math.sin(performance.now() / 90 + m.x));
+        m.p += (p - m.p) * 0.25;
+        m.c.setAttribute("cx", (m.x + dx).toFixed(2));
+        m.c.setAttribute("cy", (m.y + dy).toFixed(2));
+        m.c.setAttribute("r", (2.4 + m.p * 2.6).toFixed(2));
+        m.c.style.fill = m.p > 0.02 ? tcol(m.p) : "";
+      }
+    }
   }
-  (function idleBlink() {
-    blinkOnce();
-    setTimeout(idleBlink, 2500 + Math.random() * 4500);
-  })();
-  eyes.forEach((e) => e.addEventListener("pointerdown", blinkOnce));
 
   /* ---------- jelly cursor ---------- */
   const dot = document.querySelector(".cursor-dot");
@@ -540,22 +602,36 @@
 
     // telemetry
     // on small screens, right-align the readout to the page edge so it never clips
-    const hx = A.wide ? bx - gw : W - 12;
+    const hx = A.wide ? bx - gw : W - 26;
     // a quiet how-to: to the right of the robot on wide screens, under it on small ones
-    const tips = [A.wide ? "← use me!" : "↑ use me!",
-      fine ? "click & hold to grab" : "tap & hold to grab",
-      "release to let go"];
+    const tips = [fine ? "click & hold to grab" : "tap & hold to grab", "release to let go"];
     const tipX = A.wide ? bx + gw + 18 : hx;
     const tipY = A.wide ? A.sy - 18 * k : by + 22 * Math.max(k, 0.8);
     const howto = mk("text", { class: "arm-tip" + (A.wide ? "" : " small"), x: tipX, y: tipY,
       "text-anchor": A.wide ? "start" : "end" }, armSvg);
     tips.forEach((s, i) => (mk("tspan", { x: tipX, dy: i ? "1.5em" : 0 }, howto).textContent = s));
-    const ly = A.wide ? by + 22 * Math.max(k, 0.8) - 16 : tipY + 3 * 1.5 * 12;
+    const ly = A.wide ? by + 22 * Math.max(k, 0.8) - 16 : tipY + 2 * 1.5 * 12;
     const hud = mk("text", { class: "arm-hud" + (A.wide ? "" : " small"), x: hx, y: ly + (A.wide ? 20 : 16),
       "text-anchor": A.wide ? "start" : "end" }, armSvg);
     A.R.hud = ["/joint_states", "", "", ""].map((s, i) =>
       mk("tspan", { x: hx, dy: i ? "1.35em" : 0 }, hud));
     A.R.hud[0].textContent = "/joint_states";
+    // placeholder readout (overwritten every few frames) so the panel fits the widest line
+    A.R.hud[1].textContent = A.wide ? "q   [ -100.0°, -100.0°, -100.0° ]" : "q [-100°, -100°, -100°]";
+    A.R.hud[2].textContent = A.wide ? "grip 36.0 mm   f 0.00 N" : "grip 36mm · 0.00N";
+    A.R.hud[3].textContent = A.wide ? "out of workspace   (99 grasps)" : "out of workspace (9 grasps)";
+
+    // a very subtle backdrop panel: above the dot grid, behind the robot
+    const boxes = [howto.getBBox(), hud.getBBox()];
+    const pad = 22 * Math.max(k, 0.7);
+    const x0 = Math.min(bx - gw, ...boxes.map((b) => b.x)) - pad;
+    const x1 = Math.min(W - 8, Math.max(bx + gw, ...boxes.map((b) => b.x + b.width)) + pad);
+    const y0 = A.sy - A.L1 * 0.95;
+    const y1 = Math.max(...boxes.map((b) => b.y + b.height)) + pad * 0.8;
+    const panel = document.createElementNS(NS, "rect");
+    for (const [a, v] of Object.entries({ x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 20 * Math.max(k, 0.6), class: "arm-panel" }))
+      panel.setAttribute(a, v);
+    armSvg.insertBefore(panel, armSvg.firstChild);
   }
 
   const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -630,7 +706,7 @@
     const grasp = P.inside && P.down && (A.grasping || (!idle && dCur < 30));
     if (grasp && !A.grasping) {
       A.grasps++;
-      // anything under the pads? pick the closest letter (or eye)
+      // anything under the pads? pick the closest letter (or o-glyph)
       let best = null, bd = Infinity;
       for (const L of letters) {
         const r = L.el.getBoundingClientRect();
@@ -697,7 +773,7 @@
   /* ---------- main loop ---------- */
   function frame() {
     if (!still) { stepGrid(); stepLetters(); }
-    stepEyes();
+    stepOs();
     stepArm();
     if (fine) stepCursor();
     requestAnimationFrame(frame);

@@ -1,11 +1,12 @@
 :root {
-  --paper: #f3efe6;
-  --ink: #161513;
-  --muted: #6d6a63;
-  --accent: #ff4d1c;
-  --accent-2: #ffc21a;                 /* hottest point of the heatmap / pressed taxels */
-  --surface: #fffdf8;                  /* robot + card fill */
-  --surface-2: #ece6d9;                /* joint caps */
+  /* "midnight + #66ff00", picked in the theme lab */
+  --paper: #0f1218;
+  --ink: #f0efec;
+  --muted: #9d9c98;
+  --accent: #66ff00;
+  --accent-2: #47ff72;                 /* hottest point of the heatmap / pressed taxels */
+  --surface: #25272d;                  /* robot + card fill */
+  --surface-2: #3a3d42;                /* joint caps */
   --card: color-mix(in srgb, var(--surface) 82%, transparent);
   --line: color-mix(in srgb, var(--ink) 14%, transparent);
   --sans: "Bricolage Grotesque", system-ui, sans-serif;
@@ -81,38 +82,22 @@ a:hover { color: var(--accent); }
 }
 .l.hot { color: var(--accent); }
 
-/* the o's are eyes */
-.eye {
+/* the two o's: a servo joint (Jaewon) and a tactile sensor pad (Youm) */
+.o-glyph {
   position: relative;
   display: inline-block;
   width: 0.62em;
   height: 0.62em;
   margin: 0 0.02em;
-  border: 0.085em solid var(--ink);
-  border-radius: 50%;
-  background: #fff;                    /* eyes stay white in every theme */
   vertical-align: -0.02em;
-  overflow: hidden;
 }
-.eye b {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0.24em;
-  height: 0.24em;
-  margin: -0.12em 0 0 -0.12em;
-  border-radius: 50%;
-  background: #141414;
-}
-.eye::after {             /* eyelid */
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--ink);
-  transform: translateY(-101%);
-  transition: transform 0.08s ease-in;
-}
-.eye.blink::after { transform: translateY(0); }
+.o-glyph svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.o-rim  { fill: var(--surface); stroke: var(--ink); stroke-width: 13.5; }
+.o-tick { stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; }
+.o-horn { fill: var(--ink); }
+.o-hole { fill: var(--paper); }
+.o-hub  { fill: var(--accent); stroke: var(--ink); stroke-width: 3; }
+.o-mark { fill: var(--muted); }
 
 .tagline {
   font-size: clamp(1.15rem, 2.6vw, 1.5rem);
@@ -275,6 +260,11 @@ footer {
   transition: opacity 0.3s, stroke 0.3s;
 }
 .arm-ws.show { opacity: 0.45; stroke: var(--accent); }
+.arm-panel {
+  fill: color-mix(in srgb, var(--surface) 38%, transparent);
+  stroke: color-mix(in srgb, var(--ink) 9%, transparent);
+  stroke-width: 1;
+}
 .arm-tip { font-family: var(--mono); font-size: 14.5px; fill: var(--muted); white-space: pre; }
 .arm-tip.small { font-size: 11px; }
 #arm.holding { z-index: 2; }
