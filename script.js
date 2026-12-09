@@ -606,7 +606,7 @@
     // a quiet how-to: to the right of the robot on wide screens, under it on small ones
     const tips = [fine ? "click & hold to grab" : "tap & hold to grab", "release to let go"];
     const tipX = A.wide ? bx + gw + 18 : hx;
-    const tipY = A.wide ? A.sy - 18 * k : by + 22 * Math.max(k, 0.8);
+    const tipY = A.wide ? A.sy - 18 * k : by + 32 * Math.max(k, 0.8);
     const howto = mk("text", { class: "arm-tip" + (A.wide ? "" : " small"), x: tipX, y: tipY,
       "text-anchor": A.wide ? "start" : "end" }, armSvg);
     tips.forEach((s, i) => (mk("tspan", { x: tipX, dy: i ? "1.5em" : 0 }, howto).textContent = s));
@@ -621,15 +621,13 @@
     A.R.hud[2].textContent = A.wide ? "grip 36.0 mm   f 0.00 N" : "grip 36mm · 0.00N";
     A.R.hud[3].textContent = A.wide ? "out of workspace   (99 grasps)" : "out of workspace (9 grasps)";
 
-    // a very subtle backdrop panel: above the dot grid, behind the robot
-    const boxes = [howto.getBBox(), hud.getBBox()];
-    const pad = 22 * Math.max(k, 0.7);
-    const x0 = Math.min(bx - gw, ...boxes.map((b) => b.x)) - pad;
-    const x1 = Math.min(W - 8, Math.max(bx + gw, ...boxes.map((b) => b.x + b.width)) + pad);
-    const y0 = A.sy - A.L1 * 0.95;
-    const y1 = Math.max(...boxes.map((b) => b.y + b.height)) + pad * 0.8;
+    // a very subtle panel behind just the instructions (the robot still draws over it)
+    const tb = howto.getBBox();
+    const px = 14 * Math.max(k, 0.7), py = 10 * Math.max(k, 0.7);
+    const x0 = tb.x - px, x1 = Math.min(W - 8, tb.x + tb.width + px);
+    const y0 = tb.y - py, y1 = tb.y + tb.height + py;
     const panel = document.createElementNS(NS, "rect");
-    for (const [a, v] of Object.entries({ x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 20 * Math.max(k, 0.6), class: "arm-panel" }))
+    for (const [a, v] of Object.entries({ x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 10, class: "arm-panel" }))
       panel.setAttribute(a, v);
     armSvg.insertBefore(panel, armSvg.firstChild);
   }
