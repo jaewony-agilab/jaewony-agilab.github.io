@@ -119,7 +119,7 @@
   }
 
   // theme colours for the canvas, read from the CSS variables
-  let INK = [240, 239, 236], ACC = [102, 255, 0], ACC2 = [71, 255, 114], MUTED = [157, 156, 152];
+  let INK = [20, 20, 20], ACC = [0, 157, 255], ACC2 = [0, 129, 209], MUTED = [106, 106, 103];
   function rgbOf(v, fallback) {
     v = v.trim();
     let m = v.match(/^#([0-9a-f]{3})$/i);

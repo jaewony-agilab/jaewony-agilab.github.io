@@ -1,16 +1,16 @@
 :root {
-  /* "midnight + #66ff00", picked in the theme lab */
-  --paper: #0f1218;
-  --ink: #f0efec;
-  --muted: #9d9c98;
-  --accent: #66ff00;
-  --accent-2: #abff73;                 /* hottest point of the heatmap / pressed taxels */
-  --surface: #25272d;                  /* robot + card fill */
-  --surface-2: #3a3d42;                /* card details */
+  /* "white + #009dff", picked in the theme lab */
+  --paper: #ffffff;
+  --ink: #141414;
+  --muted: #6a6a67;
+  --accent: #009dff;
+  --accent-2: #0081d1;                 /* hottest point of the heatmap / pressed taxels */
+  --surface: #ffffff;                  /* card fill */
+  --surface-2: #ededed;                /* card details */
   /* the robot is strictly monochrome; only its fingertip taxels use the highlight */
-  --robot-fill: #121214;
-  --robot-cap: #2a2a2d;
-  --robot-line: #f2f2f2;
+  --robot-fill: #ffffff;
+  --robot-cap: #e4e4e4;
+  --robot-line: #111111;
   --robot-dim: #8b8b8b;
   --card: color-mix(in srgb, var(--surface) 82%, transparent);
   --line: color-mix(in srgb, var(--ink) 14%, transparent);
