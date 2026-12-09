@@ -36,7 +36,7 @@
   }, { passive: true });
   addEventListener("pointerdown", (e) => {
     // pressing on empty paper shouldn't start a text selection
-    if (fine && !e.target.closest("p, h2, h3, li, a, footer, .card")) e.preventDefault();
+    if (fine && !e.target.closest("p, h2, h3, li, a, footer, .card, .theme-lab")) e.preventDefault();
     P.down = true; P.x = e.clientX; P.y = e.clientY; P.inside = true;
     ripples.push({ x: e.clientX, y: e.clientY + scrollY, t: 0 });
   });
@@ -118,14 +118,36 @@
     return f;
   }
 
-  // pressure → colour: faint ink → accent orange → hot yellow, scaled by openness
+  // theme colours for the canvas, read from the CSS variables
+  let INK = [22, 21, 19], ACC = [255, 77, 28], ACC2 = [255, 194, 26];
+  function rgbOf(v, fallback) {
+    v = v.trim();
+    let m = v.match(/^#([0-9a-f]{3})$/i);
+    if (m) return m[1].split("").map((h) => parseInt(h + h, 16));
+    m = v.match(/^#([0-9a-f]{6})/i);
+    if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+    m = v.match(/rgba?\(([^)]+)\)/);
+    if (m) return m[1].split(",").slice(0, 3).map(Number);
+    return fallback;
+  }
+  function readTheme() {
+    const cs = getComputedStyle(root);
+    INK = rgbOf(cs.getPropertyValue("--ink"), INK);
+    ACC = rgbOf(cs.getPropertyValue("--accent"), ACC);
+    ACC2 = rgbOf(cs.getPropertyValue("--accent-2"), ACC2);
+    if (still) stepGrid();
+  }
+  window.__retheme = readTheme;          // the theme lab calls this after changing colours
+
+  // pressure → colour: faint ink → accent → hot accent-2, scaled by openness
+  const lerp = (a, b, t) => (a + (b - a) * t) | 0;
   function heat(p, f) {
     if (p < 0.5) {
       const t = p / 0.5;
-      return `rgba(${22 + t * 233 | 0},${21 + t * 56 | 0},${19 + t * 9 | 0},${(0.16 + t * 0.7) * f})`;
+      return `rgba(${lerp(INK[0], ACC[0], t)},${lerp(INK[1], ACC[1], t)},${lerp(INK[2], ACC[2], t)},${(0.16 + t * 0.7) * f})`;
     }
     const t = (p - 0.5) / 0.5;
-    return `rgba(255,${77 + t * 117 | 0},${28 - t * 2 | 0},${0.92 * f})`;
+    return `rgba(${lerp(ACC[0], ACC2[0], t)},${lerp(ACC[1], ACC2[1], t)},${lerp(ACC[2], ACC2[2], t)},${0.92 * f})`;
   }
 
   function stepGrid() {
@@ -541,6 +563,7 @@
 
   function ik(tx, ty) {
     const { L1, L2, L3 } = A;
+    const belowTable = ty < 0;
     ty = Math.max(ty, 6);                            // nothing below the table
     // approach direction: radial for high targets, top-down for low/close
     // ones (like picking something off a table), blended in between
@@ -565,13 +588,13 @@
       return { q: [q1, q2, q3], cost };
     });
     sols.sort((a, b) => a.cost - b.cost);
-    return { q: sols[0].q, reachable };
+    return { q: sols[0].q, reachable: reachable && !belowTable };
   }
 
   function stepArm() {
     if (!A.R.g1) return;
     const hb = hero.getBoundingClientRect().bottom;
-    if (hb < -40) return;                            // scrolled away: sleep
+    if (hb < -40) { A.inReach = false; return; }     // scrolled away: sleep
     A.t += 1 / 60; A.frame++;
 
     const idle = !P.inside || performance.now() - idleSince > 6000;
@@ -599,7 +622,9 @@
     const dCur = Math.hypot(P.x - eeX, P.y - eeY);
 
     A.tcp.x = eeX; A.tcp.y = eeY;
-    A.inReach = !idle && reachable && P.inside;
+    // is the actual cursor (not the clamped IK target) inside the workspace?
+    const cxr = P.x - A.sx, cyr = A.sy - (P.y + scrollY);
+    A.inReach = P.inside && !idle && cyr > -4 && Math.hypot(cxr, cyr) < A.L1 + A.L2 + A.L3 - 4;
     // close when the cursor is between the pads; once closed, hold on until release
     // (the arm may lag behind a fast drag; that shouldn't drop the payload)
     const grasp = P.inside && P.down && (A.grasping || (!idle && dCur < 30));

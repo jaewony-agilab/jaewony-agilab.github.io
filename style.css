@@ -3,8 +3,11 @@
   --ink: #161513;
   --muted: #6d6a63;
   --accent: #ff4d1c;
-  --card: rgba(255, 253, 248, 0.82);
-  --line: rgba(22, 21, 19, 0.14);
+  --accent-2: #ffc21a;                 /* hottest point of the heatmap / pressed taxels */
+  --surface: #fffdf8;                  /* robot + card fill */
+  --surface-2: #ece6d9;                /* joint caps */
+  --card: color-mix(in srgb, var(--surface) 82%, transparent);
+  --line: color-mix(in srgb, var(--ink) 14%, transparent);
   --sans: "Bricolage Grotesque", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
 }
@@ -87,7 +90,7 @@ a:hover { color: var(--accent); }
   margin: 0 0.02em;
   border: 0.085em solid var(--ink);
   border-radius: 50%;
-  background: #fff;
+  background: #fff;                    /* eyes stay white in every theme */
   vertical-align: -0.02em;
   overflow: hidden;
 }
@@ -99,7 +102,7 @@ a:hover { color: var(--accent); }
   height: 0.24em;
   margin: -0.12em 0 0 -0.12em;
   border-radius: 50%;
-  background: var(--ink);
+  background: #141414;
 }
 .eye::after {             /* eyelid */
   content: "";
@@ -204,13 +207,13 @@ footer {
   transition: width 0.25s cubic-bezier(.3,1.4,.5,1), height 0.25s cubic-bezier(.3,1.4,.5,1),
               border-radius 0.25s, background 0.2s, border-color 0.2s, opacity 0.15s;
 }
-.cursor-ring.on-link { border-color: var(--accent); background: rgba(255, 77, 28, 0.08); }
-.cursor-ring.down { background: rgba(255, 77, 28, 0.22); }
+.cursor-ring.on-link { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.cursor-ring.down { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 
 /* within the robot's reach: a spinning dashed target lock with crosshair ticks */
 .cursor-ring.lock {
   border: 2px dashed var(--accent);
-  background: rgba(255, 77, 28, 0.06);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 .cursor-ring::before, .cursor-ring::after {
   content: "";
@@ -228,7 +231,7 @@ footer {
   -webkit-mask: linear-gradient(180deg, #000 0 16%, transparent 16% 84%, #000 84%);
           mask: linear-gradient(180deg, #000 0 16%, transparent 16% 84%, #000 84%); }
 .cursor-ring.lock::before, .cursor-ring.lock::after { opacity: 1; }
-.cursor-ring.lock.gripping { border-style: solid; background: rgba(255, 77, 28, 0.28); }
+.cursor-ring.lock.gripping { border-style: solid; background: color-mix(in srgb, var(--accent) 28%, transparent); }
 
 @media (max-width: 560px) {
   body { font-size: 16px; }
@@ -250,18 +253,18 @@ footer {
   pointer-events: none;
   overflow: visible;
 }
-.arm-body  { fill: #fffdf8; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.arm-body  { fill: var(--surface); stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
 .arm-line  { stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; }
 .arm-hatch { stroke: var(--ink); stroke-width: 1.2; opacity: 0.45; }
 .arm-seam  { stroke: var(--ink); stroke-width: 1.2; opacity: 0.22; stroke-linecap: round; }
-.arm-cap   { fill: #ece6d9; stroke: var(--ink); stroke-width: 1.5; }
+.arm-cap   { fill: var(--surface-2); stroke: var(--ink); stroke-width: 1.5; }
 .arm-cap.led { stroke: var(--accent); stroke-width: 2; }
 .arm-pin   { fill: var(--accent); }
 .arm-bolt  { fill: var(--ink); opacity: 0.55; }
 .arm-pad   { fill: #2d2a26; stroke: var(--ink); stroke-width: 1; }
-.arm-taxel { fill: #75706a; transition: fill 0.08s; }
+.arm-taxel { fill: var(--muted); transition: fill 0.08s; }
 .arm-taxel.on  { fill: var(--accent); }
-.arm-taxel.hot { fill: #ffc21a; }
+.arm-taxel.hot { fill: var(--accent-2); }
 .arm-ws {
   fill: none;
   stroke: var(--ink);
