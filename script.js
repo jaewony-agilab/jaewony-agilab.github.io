@@ -249,9 +249,12 @@
           fy = (dy / d) * push;
         }
       }
-      L.vx = (L.vx + fx - L.x * 0.09) * 0.78;
-      L.vy = (L.vy + fy - L.y * 0.09) * 0.78;
+      // just let go: a softer, slower spring home; otherwise the usual snappy one
+      const kS = L.homing ? 0.035 : 0.09, damp = L.homing ? 0.86 : 0.78;
+      L.vx = (L.vx + fx - L.x * kS) * damp;
+      L.vy = (L.vy + fy - L.y * kS) * damp;
       L.x += L.vx; L.y += L.vy;
+      if (L.homing && Math.hypot(L.x, L.y) < 0.6 && Math.hypot(L.vx, L.vy) < 0.3) L.homing = false;
       L.sq += (near - L.sq) * 0.2;
       L.rot *= 0.86;
       const sy = 1 - L.sq * 0.28, sx = 1 + L.sq * 0.16;
@@ -431,7 +434,7 @@
     } else {                            // tuck into the hero's bottom-right corner
       A.L1 = A.L2 = Math.max(62, Math.min(95, W * 0.19));
       bx = W - A.L1 * 0.75;
-      by = bottom - 34;
+      by = bottom - 150;                // leave room underneath for the how-to + readout
     }
     A.L3 = A.L1 * 0.6;                   // wrist joint → tool centre point (between the pads)
     const k = A.L1 / 140;                // stroke/size scale
@@ -516,9 +519,16 @@
     // telemetry
     // on small screens, right-align the readout to the page edge so it never clips
     const hx = A.wide ? bx - gw : W - 12;
-    const ly = by + 24 * Math.max(k, 0.8);
-    mk("text", { class: "arm-label" + (A.wide ? "" : " small"), x: hx, y: ly, "text-anchor": A.wide ? "start" : "end" },
-      armSvg).textContent = fine ? "Use me! (click to grab stuff)" : "Use me! (tap to grab stuff)";
+    // a quiet how-to: to the right of the robot on wide screens, under it on small ones
+    const tips = [A.wide ? "← use me!" : "↑ use me!",
+      fine ? "click & hold to grab" : "tap & hold to grab",
+      "release to let go"];
+    const tipX = A.wide ? bx + gw + 18 : hx;
+    const tipY = A.wide ? A.sy - 18 * k : by + 22 * Math.max(k, 0.8);
+    const howto = mk("text", { class: "arm-tip" + (A.wide ? "" : " small"), x: tipX, y: tipY,
+      "text-anchor": A.wide ? "start" : "end" }, armSvg);
+    tips.forEach((s, i) => (mk("tspan", { x: tipX, dy: i ? "1.5em" : 0 }, howto).textContent = s));
+    const ly = A.wide ? by + 22 * Math.max(k, 0.8) - 16 : tipY + 3 * 1.5 * 12;
     const hud = mk("text", { class: "arm-hud" + (A.wide ? "" : " small"), x: hx, y: ly + (A.wide ? 20 : 16),
       "text-anchor": A.wide ? "start" : "end" }, armSvg);
     A.R.hud = ["/joint_states", "", "", ""].map((s, i) =>
@@ -613,6 +623,8 @@
     }
     if (!grasp && A.held) {                  // let go: the spring in stepLetters brings it home
       A.held.held = false;
+      A.held.homing = true;
+      A.held.vx *= 0.4; A.held.vy *= 0.4;    // don't fling it off at full drag speed
       A.held = null;
       armSvg.classList.remove("holding");
     }
