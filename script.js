@@ -1,9 +1,8 @@
 /* Jaewon Youm, personal site.
  * Background: a grid of "taxels" (tactile pixels). The pointer presses on it,
  * pressure shows as a heatmap, and the markers get dragged sideways like the
- * marker dots on a GelSight pad. Also: letters you can push, an "o" that is a
- * servo joint, an "o" that is a tactile sensor,
- * and a jelly cursor that clings to links.
+ * marker dots on a GelSight pad. Also: letters you can push (and a robot arm
+ * can grab), and a jelly cursor that clings to links.
  */
 (() => {
   const root = document.documentElement;
@@ -218,7 +217,7 @@
   const letters = [];
   document.querySelectorAll(".name .word").forEach((word) => {
     [...word.childNodes].forEach((n) => {
-      if (n.nodeType !== 3) return;               // leave the o-glyphs alone
+      if (n.nodeType !== 3) return;
       const frag = document.createDocumentFragment();
       for (const ch of n.textContent) {
         if (ch.trim() === "") continue;
@@ -231,9 +230,6 @@
       word.replaceChild(frag, n);
     });
   });
-  // the two special o's can be picked up too
-  document.querySelectorAll(".name .o-glyph").forEach((e) =>
-    letters.push({ el: e, ch: "o", cx: 0, cy: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, rot: 0, held: false, gx: 0, gy: 0 }));
 
   function measureLetters() {
     for (const L of letters) {
@@ -284,91 +280,6 @@
       const sy = 1 - L.sq * 0.28, sx = 1 + L.sq * 0.16;
       L.el.style.transform = `translate(${L.x.toFixed(2)}px,${L.y.toFixed(2)}px) rotate(${L.rot.toFixed(2)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
       L.el.classList.toggle("hot", near > 0.45);
-    }
-  }
-
-  /* ---------- the two o's ----------
-   * Jaewon's "o" is a servo joint: encoder ticks + a horn that turns to point
-   * at you, speed-capped like a real servo.
-   * Youm's "o" is a tactile sensor pad: marker dots that light up and get
-   * pushed aside on the side the cursor presses from (GelSight-style).
-   */
-  const SVGNS = "http://www.w3.org/2000/svg";
-  const add = (tag, attrs, parent) => {
-    const e = document.createElementNS(SVGNS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    parent.appendChild(e);
-    return e;
-  };
-  const glyphSvg = (el) => add("svg", { viewBox: "-50 -50 100 100", "aria-hidden": "true" }, el);
-
-  const servoEl = document.querySelector(".o-servo");
-  const servo = { a: -Math.PI / 2, horn: null };
-  if (servoEl) {
-    const s = glyphSvg(servoEl);
-    add("circle", { r: 43, class: "o-rim" }, s);
-    for (let i = 0; i < 12; i++) {
-      const t = (i / 12) * 2 * Math.PI, c = Math.cos(t), n = Math.sin(t);
-      add("line", { x1: c * 27, y1: n * 27, x2: c * 33, y2: n * 33, class: "o-tick" }, s);
-    }
-    servo.horn = add("g", {}, s);
-    add("rect", { x: -8, y: -8, width: 40, height: 16, rx: 8, class: "o-horn" }, servo.horn);
-    add("circle", { cx: 24, r: 3.2, class: "o-hole" }, servo.horn);
-    add("circle", { r: 9, class: "o-hub" }, s);
-  }
-
-  const tactEl = document.querySelector(".o-tactile");
-  const marks = [];
-  if (tactEl) {
-    const s = glyphSvg(tactEl);
-    add("circle", { r: 43, class: "o-rim" }, s);
-    for (let row = -3; row <= 3; row++) {
-      for (let col = -4; col <= 4; col++) {
-        const x = col * 10 + (row % 2 ? 5 : 0), y = row * 9.5;
-        if (x * x + y * y > 31 * 31) continue;
-        marks.push({ x, y, p: 0, c: add("circle", { cx: x, cy: y, r: 2.4, class: "o-mark" }, s) });
-      }
-    }
-  }
-
-  const tcol = (p) => {
-    const [a, b, t] = p < 0.5 ? [MUTED, ACC, p / 0.5] : [ACC, ACC2, (p - 0.5) / 0.5];
-    return `rgb(${lerp(a[0], b[0], t)},${lerp(a[1], b[1], t)},${lerp(a[2], b[2], t)})`;
-  };
-
-  function stepOs() {
-    if (servo.horn) {
-      const r = servoEl.getBoundingClientRect();
-      const want = P.inside
-        ? Math.atan2(P.y - (r.top + r.height / 2), P.x - (r.left + r.width / 2))
-        : -Math.PI / 2 + 0.7 * Math.sin(performance.now() / 1500);      // idle sweep
-      let d = want - servo.a;
-      while (d > Math.PI) d -= 2 * Math.PI;
-      while (d < -Math.PI) d += 2 * Math.PI;
-      servo.a += Math.max(-0.1, Math.min(0.1, d * 0.2));
-      servo.horn.setAttribute("transform", `rotate(${((servo.a * 180) / Math.PI).toFixed(2)})`);
-    }
-    if (marks.length) {
-      const r = tactEl.getBoundingClientRect();
-      const sc = r.width / 100, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      const R = r.width * 1.15;
-      const held = letters.some((L) => L.el === tactEl && L.held);
-      for (const m of marks) {
-        let p = 0, dx = 0, dy = 0;
-        if (P.inside) {
-          const vx = cx + m.x * sc - P.x, vy = cy + m.y * sc - P.y;
-          const d = Math.hypot(vx, vy) || 1;
-          p = Math.max(0, 1 - d / R);
-          p *= p;
-          dx = (vx / d) * p * 6; dy = (vy / d) * p * 6;     // pushed away from the press
-        }
-        if (held) p = Math.max(p, 0.7 + 0.15 * Math.sin(performance.now() / 90 + m.x));
-        m.p += (p - m.p) * 0.25;
-        m.c.setAttribute("cx", (m.x + dx).toFixed(2));
-        m.c.setAttribute("cy", (m.y + dy).toFixed(2));
-        m.c.setAttribute("r", (2.4 + m.p * 2.6).toFixed(2));
-        m.c.style.fill = m.p > 0.02 ? tcol(m.p) : "";
-      }
     }
   }
 
@@ -684,7 +595,7 @@
     const grasp = P.inside && P.down && (A.grasping || (!idle && dCur < 30));
     if (grasp && !A.grasping) {
       A.grasps++;
-      // anything under the pads? pick the closest letter (or o-glyph)
+      // anything under the pads? pick the closest letter
       let best = null, bd = Infinity;
       for (const L of letters) {
         const r = L.el.getBoundingClientRect();
@@ -751,7 +662,6 @@
   /* ---------- main loop ---------- */
   function frame() {
     if (!still) { stepGrid(); stepLetters(); }
-    stepOs();
     stepArm();
     if (fine) stepCursor();
     requestAnimationFrame(frame);
