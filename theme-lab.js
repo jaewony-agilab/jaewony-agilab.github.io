@@ -123,6 +123,10 @@
   .tl-hex { color: #888; }
   .tl-copy { border: 1.5px solid #111 !important; border-radius: 999px !important; padding: 2px 9px !important; }
   @media (max-width: 560px) { .theme-lab { left: 8px; right: 8px; bottom: 8px; width: auto; } }
+  /* over the panel: use the normal system cursor and hide the custom one */
+  .has-cursor .theme-lab, .has-cursor .theme-lab * { cursor: default !important; }
+  .has-cursor .theme-lab button, .has-cursor .theme-lab label, .has-cursor .theme-lab input { cursor: pointer !important; }
+  body:has(.theme-lab:hover) .cursor-dot, body:has(.theme-lab:hover) .cursor-ring { opacity: 0 !important; }
   `;
   document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css }));
 

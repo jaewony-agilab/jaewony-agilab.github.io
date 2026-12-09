@@ -188,7 +188,7 @@ footer {
   left: 0;
   top: 0;
   pointer-events: none;
-  z-index: 100;
+  z-index: 1000;
   display: none;
 }
 .has-cursor .cursor-dot, .has-cursor .cursor-ring { display: block; }
