@@ -36,7 +36,7 @@
   }, { passive: true });
   addEventListener("pointerdown", (e) => {
     // pressing on empty paper shouldn't start a text selection
-    if (fine && !e.target.closest("p, h2, h3, li, a, footer, .card")) e.preventDefault();
+    if (fine && !e.target.closest("p, h2, h3, li, a, button, footer, .card")) e.preventDefault();
     P.down = true; P.x = e.clientX; P.y = e.clientY; P.inside = true;
     ripples.push({ x: e.clientX, y: e.clientY + scrollY, t: 0 });
   });
@@ -140,6 +140,21 @@
   }
   readTheme();
   window.__retheme = readTheme;          // lets a local colour-tuning tool repaint the canvas
+
+  /* ---------- light / dark ---------- */
+  function setTheme(t, save) {
+    root.dataset.theme = t;
+    if (save) { try { localStorage.setItem("theme", t); } catch (e) {} }
+    readTheme();                          // the canvas needs the new colours
+  }
+  const toggle = document.querySelector(".theme-toggle");
+  if (toggle) toggle.addEventListener("click", () => setTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
+  // follow the system setting live, unless the visitor picked one
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    let saved = null;
+    try { saved = localStorage.getItem("theme"); } catch (err) {}
+    if (!saved) setTheme(e.matches ? "dark" : "light", false);
+  });
 
   // pressure → colour: faint ink → accent → hot accent-2, scaled by openness
   const lerp = (a, b, t) => (a + (b - a) * t) | 0;
@@ -291,7 +306,7 @@
   let target = null;
 
   if (fine) {
-    document.querySelectorAll("a").forEach((el) => {
+    document.querySelectorAll("a, .theme-toggle").forEach((el) => {
       el.addEventListener("pointerenter", () => { target = el; ring.classList.add("on-link"); });
       el.addEventListener("pointerleave", () => { target = null; ring.classList.remove("on-link"); });
     });

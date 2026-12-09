@@ -18,6 +18,22 @@
   --mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* dark mode: same blue, midnight paper */
+:root[data-theme="dark"] {
+  --paper: #0f1218;
+  --ink: #f0efec;
+  --muted: #9d9c98;
+  --accent: #009dff;
+  --accent-2: #73c9ff;
+  --surface: #25272d;
+  --surface-2: #3a3d42;
+  --robot-fill: #121214;
+  --robot-cap: #2a2a2d;
+  --robot-line: #f2f2f2;
+  --robot-dim: #8b8b8b;
+  color-scheme: dark;
+}
+
 * { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; }
@@ -30,7 +46,31 @@ body {
   font-size: 18px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.35s, color 0.35s;
 }
+
+/* light/dark switch, top-right */
+.theme-toggle {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 50;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  transition: background-color 0.35s, color 0.35s, border-color 0.35s;
+}
+.theme-toggle:hover { background: var(--ink); color: var(--paper); }
+.theme-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle .i-moon { fill: currentColor; stroke: none; }
+:root[data-theme="dark"] .theme-toggle .i-moon,
+:root:not([data-theme="dark"]) .theme-toggle .i-sun { display: none; }
 
 /* hide native cursor only when the custom one is running */
 .has-cursor, .has-cursor a, .has-cursor button { cursor: none; }
