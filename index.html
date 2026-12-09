@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jaewon Youm</title>
+  <meta name="description" content="Jaewon Youm — robot learning, touch, and vision-language-action models.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23fff' stroke='%23161513' stroke-width='8'/><circle cx='62' cy='58' r='20' fill='%23161513'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- tactile sensor grid: lights up where the cursor "presses" -->
+  <canvas id="taxels" aria-hidden="true"></canvas>
+
+  <!-- custom cursor -->
+  <div class="cursor-ring" aria-hidden="true"></div>
+  <div class="cursor-dot" aria-hidden="true"></div>
+
+  <main>
+    <header class="hero">
+      <p class="mono kicker">hello, you found me <span class="wave">👋</span></p>
+
+      <!-- each letter is a soft pad you can push around; the two o's are eyes -->
+      <h1 class="name" aria-label="Jaewon Youm">
+        <span class="word">J a e w <i class="eye"><b></b></i> n</span>
+        <span class="word">Y <i class="eye"><b></b></i> u m</span>
+      </h1>
+
+      <p class="tagline">
+        I teach robots to <em class="squish">feel</em> things
+        (and then to do something sensible about it).
+      </p>
+
+      <nav class="links mono" aria-label="Contact">
+        <a class="magnet" data-email="jaewonyoumku|gmail.com" href="#">email</a>
+        <a class="magnet" href="https://github.com/J1Y2003">github</a>
+        <a class="magnet" href="#" data-todo>scholar</a>
+        <a class="magnet" href="#" data-todo>cv</a>
+      </nav>
+
+      <p class="mono hint">psst: press &amp; drag anywhere</p>
+    </header>
+
+    <section id="about">
+      <h2 class="mono">/ about</h2>
+      <p>
+        I'm a researcher at <a href="https://alinlab.kaist.ac.kr/">ALIN Lab</a> at KAIST,
+        working with Prof. Jinwoo Shin.
+        I study how robots should use touch: reinforcement learning for
+        vision-language-action models, and tactile sensing for agents that write their own control code.
+      </p>
+      <p>
+        I double-majored in Computer Science and Statistics at Korea University.
+        Before that I finished high school in Zürich, and I was born in Dubai.
+        I speak Korean, English, and enough German to order coffee and apologize.
+      </p>
+    </section>
+
+    <section id="research">
+      <h2 class="mono">/ research</h2>
+
+      <article class="pub card">
+        <div class="pub-tag mono">2026 · preprint</div>
+        <h3>ToaSt: Touch as a State for Agentic Robot Manipulation</h3>
+        <p class="authors"><strong>Jaewon Youm</strong>, Jimin Lee, Jinwoo Shin</p>
+        <p class="blurb">
+          Instead of handing a VLM raw tactile images, a learned interpreter turns each touch
+          into a compact physical state that the agent can read as text and branch on in code.
+        </p>
+        <div class="pub-links mono">
+          <a class="magnet" href="https://arxiv.org/abs/2612.10533">paper</a>
+          <a class="magnet" href="https://jaewony-agilab.github.io/ToaSt/">project page</a>
+        </div>
+      </article>
+    </section>
+
+    <section id="experience">
+      <h2 class="mono">/ things i've done</h2>
+      <ul class="timeline">
+        <li>
+          <span class="when mono">2025 –</span>
+          <span class="what"><strong>Researcher</strong>, ALIN Lab, KAIST
+            <small>RL for vision-language-action models, tactile robot manipulation</small></span>
+        </li>
+        <li>
+          <span class="when mono">2025</span>
+          <span class="what"><strong>AI Engineering Intern</strong>, <a href="https://www.zenerate.ai/">Zenerate</a>
+            <small>Real-time suburban road-plan generation using diffusion models and graph extraction. Took it from idea to deployment in under two months.</small></span>
+        </li>
+        <li>
+          <span class="when mono">2024</span>
+          <span class="what"><strong>Inthon AI Hackathon</strong>, presenter
+            <small>BLIP-2 with highlight-guided vectors for better image captions</small></span>
+        </li>
+        <li>
+          <span class="when mono">2023 –</span>
+          <span class="what"><strong>B.S. Computer Science &amp; Statistics</strong>, Korea University
+            <small>Dean's List · GPA 4.37/4.5</small></span>
+        </li>
+      </ul>
+    </section>
+
+    <footer class="mono">
+      <span>© <span id="year"></span> Jaewon Youm</span>
+      <span class="press-count">taxels pressed: <b id="presses">0</b></span>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
